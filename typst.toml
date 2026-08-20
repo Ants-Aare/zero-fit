@@ -1,0 +1,10 @@
+[package]
+name = "zero-fit"
+version = "0.7.0"
+entrypoint = "src/zero-fit.typ"
+authors = ["Ants Aare Alamaa <https://github.com/Ants-Aare>"]
+license = "MIT"
+description = "Perform regressions on your _Zero_ quantities"
+repository = "https://github.com/Ants-Aare/zero-fit"
+keywords = ["regression", "statistics", "curve-fitting", "least-squares", "zero", "number", "linear", "exponential", "quadratic", "fit", ]
+compiler = "0.14.0"
