@@ -15,12 +15,10 @@
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
 ) = {
-  import "utility.typ": float-average, parameter-quantity, read-values, sample-variance
+  import "utility.typ": mean-with-error, parameter-quantity, read-values
   let d = read-values(values, unit)
-  let n = d.values.len()
-  let m = float-average(d.values)
-  let error = if n >= 2 { calc.sqrt(sample-variance(d.values) / n) }
-  parameter-quantity(m, error, d.unit)
+  let (mean, error) = mean-with-error(d.values)
+  parameter-quantity(mean, error, d.unit)
 }
 
 /// Calculate the mean weighted with $1 slash sigma^2$, with uncertainty $1 slash sqrt(sum sigma^(-2))$.
@@ -85,12 +83,9 @@
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
 ) = {
-  import "utility.typ": parameter-quantity, read-values
+  import "utility.typ": modes, parameter-quantity, read-values
   let d = read-values(values, unit)
-  let counts = (:)
-  for v in d.values { counts.insert(repr(v), counts.at(repr(v), default: 0) + 1) }
-  let most = calc.max(..counts.values())
-  d.values.dedup().filter(v => counts.at(repr(v)) == most).map(v => parameter-quantity(v, none, d.unit))
+  modes(d.values).map(v => parameter-quantity(v, none, d.unit))
 }
 
 /// Calculate the sample variance $sum (x - overline(x))^2 slash (n - 1)$, in the squared unit.
@@ -109,10 +104,11 @@
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
 ) = {
-  import "utility.typ": assert-at-least, parameter-quantity, read-values, sample-variance, square-unit
+  import "utility.typ": assert-at-least, parameter-quantity, read-values, sample-variance
+  import "lib/zero-calc/src/zero-calc.typ": impl.units.pow-unit
   let d = read-values(values, unit)
   assert-at-least(d.values, 2, "variance")
-  parameter-quantity(sample-variance(d.values), none, square-unit(d.unit))
+  parameter-quantity(sample-variance(d.values), none, pow-unit(d.unit, 2))
 }
 
 /// Calculate the sample standard deviation $sqrt(sum (x - overline(x))^2 slash (n - 1))$.
@@ -178,8 +174,8 @@
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
 ) = {
-  import "utility.typ": fraction, interpolate-percentile, parameter-quantity, read-values
-  let p = fraction(p)
+  import "utility.typ": interpolate-percentile, percentile-fraction, parameter-quantity, read-values
+  let p = percentile-fraction(p)
   let d = read-values(values, unit)
   parameter-quantity(interpolate-percentile(d.values.sorted(), p), none, d.unit)
 }
@@ -201,20 +197,14 @@
   /// The unit of `y`. -> none | str | function | content
   y-unit: none,
 ) = {
-  import "utility.typ": assert-at-least, float-average, parameter-quantity, read-values, zc-units
+  import "utility.typ": assert-at-least, assert-same-length, centered-sum, parameter-quantity, read-values
+  import "lib/zero-calc/src/zero-calc.typ": impl.units.multiply-unit
   let dx = read-values(x, x-unit, name: "x")
   let dy = read-values(y, y-unit, name: "y")
-  assert(
-    dx.values.len() == dy.values.len(),
-    message: "zero-fit: `x` and `y` must have the same length, got "
-      + str(dx.values.len())
-      + " and "
-      + str(dy.values.len()),
-  )
+  assert-same-length(dx.values, dy.values)
   assert-at-least(dx.values, 2, "covariance")
-  let (mx, my) = (float-average(dx.values), float-average(dy.values))
-  let c = range(dx.values.len()).map(i => (dx.values.at(i) - mx) * (dy.values.at(i) - my)).sum() / (dx.values.len() - 1)
-  parameter-quantity(c, none, zc-units.multiply-unit((dx.unit, dy.unit)))
+  let c = centered-sum(dx.values, dy.values) / (dx.values.len() - 1)
+  parameter-quantity(c, none, multiply-unit((dx.unit, dy.unit)))
 }
 
 /// Calculate the Pearson correlation coefficient $r$ of two arrays, between $-1$ and $1$.
@@ -232,23 +222,13 @@
   /// The second values, as many as `x`. -> array
   y,
 ) = {
-  import "utility.typ": assert-at-least, float-average, read-values, statistic
-  let dx = read-values(x, none, name: "x")
-  let dy = read-values(y, none, name: "y")
-  assert(
-    dx.values.len() == dy.values.len(),
-    message: "zero-fit: `x` and `y` must have the same length, got "
-      + str(dx.values.len())
-      + " and "
-      + str(dy.values.len()),
-  )
-  assert-at-least(dx.values, 2, "correlation")
-  let (mx, my) = (float-average(dx.values), float-average(dy.values))
-  let sxy = range(dx.values.len()).map(i => (dx.values.at(i) - mx) * (dy.values.at(i) - my)).sum()
-  let sxx = dx.values.map(v => (v - mx) * (v - mx)).sum()
-  let syy = dy.values.map(v => (v - my) * (v - my)).sum()
+  import "utility.typ": assert-at-least, assert-same-length, centered-sum, read-values, statistic
+  let (x, y) = (read-values(x, none, name: "x").values, read-values(y, none, name: "y").values)
+  assert-same-length(x, y)
+  assert-at-least(x, 2, "correlation")
+  let (sxx, syy) = (centered-sum(x, x), centered-sum(y, y))
   assert(sxx > 0 and syy > 0, message: "zero-fit: the correlation of constant values is undefined.")
-  statistic(sxy / calc.sqrt(sxx * syy))
+  statistic(centered-sum(x, y) / calc.sqrt(sxx * syy))
 }
 
 /// Calculate all statistics of the values at once, as a dictionary.
@@ -268,21 +248,24 @@
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
 ) = {
-  import "utility.typ": interpolate-percentile, parameter-quantity, read-values
+  import "utility.typ": interpolate-percentile, mean-with-error, modes, parameter-quantity, read-values, sample-variance
+  import "lib/zero-calc/src/zero-calc.typ": impl.units.pow-unit
   let d = read-values(values, unit)
+  let n = d.values.len()
   let sorted = d.values.sorted()
   let q(v) = parameter-quantity(v, none, d.unit)
-  let spread = d.values.len() >= 2
+  let (mean, error) = mean-with-error(d.values)
+  let spread = if n >= 2 { sample-variance(d.values) }
   (
-    n: d.values.len(),
-    average: average(values, unit: unit),
+    n: n,
+    average: parameter-quantity(mean, error, d.unit),
     median: q(interpolate-percentile(sorted, 0.5)),
-    mode: mode(values, unit: unit),
+    mode: modes(d.values).map(q),
     min: q(sorted.first()),
     max: q(sorted.last()),
-    variance: if spread { variance(values, unit: unit) },
-    std: if spread { std(values, unit: unit) },
-    standard-error: if spread { standard-error(values, unit: unit) },
+    variance: if spread != none { parameter-quantity(spread, none, pow-unit(d.unit, 2)) },
+    std: if spread != none { q(calc.sqrt(spread)) },
+    standard-error: if spread != none { q(calc.sqrt(spread / n)) },
     percentile-25: q(interpolate-percentile(sorted, 0.25)),
     percentile-75: q(interpolate-percentile(sorted, 0.75)),
     percentile-95: q(interpolate-percentile(sorted, 0.95)),
