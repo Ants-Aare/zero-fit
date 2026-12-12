@@ -102,11 +102,9 @@
   ..args,
 ) = {
   import "utility.typ"
-  assert(type(values) == dictionary, message: "zero-fit: `values` must be a dictionary of options, got " + repr(values))
-  assert(
-    type(r-squared) == dictionary,
-    message: "zero-fit: `r-squared` must be a dictionary of options for zero's num, got " + repr(r-squared),
-  )
+  import "lib/zero/src/zero.typ": nonum, ztable
+  utility.assert-type(values, dictionary, "values", expected: "a dictionary of options")
+  utility.assert-type(r-squared, dictionary, "r-squared", expected: "a dictionary of options for zero's num")
   let fit = regression.fit
   let rows = fit
     .names
@@ -116,18 +114,19 @@
     ))
     .flatten()
   if not omit-r-squared {
-    rows += ($R^2$, utility.statistic(fit.r-squared, ..r-squared))
+    rows += ($R^2$, nonum(utility.statistic(fit.r-squared, ..r-squared)))
   }
   if fit.reduced-chi-squared != none {
-    rows += ($chi^2 slash nu$, utility.statistic(fit.reduced-chi-squared))
+    rows += ($chi^2 slash nu$, nonum(utility.statistic(fit.reduced-chi-squared)))
   }
   if not omit-dof {
-    rows += ([Degrees of freedom], [#regression.dof])
+    rows += ([Degrees of freedom], nonum([#regression.dof]))
   }
   if not omit-method {
     rows += ([Method], regression.method)
   }
-  std.table(
+  ztable(
+    format: (none, auto),
     columns: 2,
     align: (left, right),
     stroke: 0.5pt,
@@ -206,19 +205,14 @@
 ) = {
   import "@preview/lilaq:0.6.0" as lq
   import "map.typ": map
-  assert(
-    type(regression) == dictionary and "fit" in regression,
-    message: "zero-fit: display.plot needs the result of a regression, got " + repr(regression),
-  )
+  import "utility.typ"
+  utility.assert-regression(regression, "display.plot")
   assert(args.pos().len() == 0, message: "zero-fit: display.plot takes one positional argument, the regression.")
-  assert(type(data) == dictionary, message: "zero-fit: `data` must be a dictionary of arguments for lq.plot.")
-  assert(type(line) == dictionary, message: "zero-fit: `line` must be a dictionary of arguments for lq.plot.")
-  assert(type(excluded) == dictionary, message: "zero-fit: `excluded` must be a dictionary of arguments for lq.plot.")
-  assert(type(show-data) == bool, message: "zero-fit: `show-data` must be true or false, got " + repr(show-data))
-  assert(
-    type(show-excluded) == bool,
-    message: "zero-fit: `show-excluded` must be true or false, got " + repr(show-excluded),
-  )
+  for (name, value) in (data: data, line: line, excluded: excluded) {
+    utility.assert-type(value, dictionary, name, expected: "a dictionary of arguments for lq.plot")
+  }
+  utility.assert-type(show-data, bool, "show-data", expected: "true or false")
+  utility.assert-type(show-excluded, bool, "show-excluded", expected: "true or false")
   let fit = regression.fit
   let label = if label == auto { equation(regression, show-error: false) } else if type(label) == dictionary {
     equation(regression, ..label)
