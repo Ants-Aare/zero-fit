@@ -1,6 +1,6 @@
 // The zero-fit manual: `typst compile --root . docs/manual.typ` (or `make manual`).
 #import "@preview/tidy:0.4.3"
-#import "@preview/zero:0.7.1": num, zi
+#import "/src/lib/zero/src/zero.typ": num, zi
 #import "/src/lib/zero-calc/src/zero-calc.typ" as zcalc
 #import "@preview/lilaq:0.6.0" as lq
 #import "/src/zero-fit.typ" as zfit
@@ -27,7 +27,7 @@
 
 = Usage
 ```typ
-#import "@preview/zero:0.7.1": zi
+#import "/src/lib/zero/src/zero.typ": zi
 #import "@preview/zero-calc:0.7.1" as zcalc
 #import "@preview/zero-fit:0.7.1" as zfit
 #import "@preview/lilaq:0.6.0" as lq

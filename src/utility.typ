@@ -1,6 +1,13 @@
-#import "@preview/zero:0.7.1"
+#import "lib/zero/src/zero.typ": num as zero-num
 // #import "@preview/zero-calc:0.7.1"
-#import "lib/zero-calc/src/zero-calc.typ"
+#import "lib/zero-calc/src/zero-calc.typ": (
+  impl.operations.to-unit,
+  impl.units.resolve-unit,
+  impl.utility-display.display-info,
+  impl.utility.is-finite,
+  impl.utility.make-quantity,
+  impl.utility.read-value,
+)
 
 #let zc-utility = zero-calc.impl.utility
 #let zc-operations = zero-calc.impl.operations

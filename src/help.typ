@@ -40,7 +40,7 @@
 ) = {
   import "@preview/tidy:0.4.3"
   import "@preview/lilaq:0.6.0" as lq
-  import "@preview/zero:0.7.1": num, zi
+  import "lib/zero/src/zero.typ": num, zi
   // import "@preview/zero-calc:0.7.1" as zcalc
   import "lib/zero-calc/src/zero-calc.typ" as zcalc
   import "zero-fit.typ" as zfit

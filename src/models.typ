@@ -17,7 +17,16 @@
 
 #import "utility.typ"
 // #import "@preview/zero-calc:0.7.1"
-#import "lib/zero-calc/src/zero-calc.typ"
+#import "lib/zero-calc/src/zero-calc.typ": (
+  impl.arithmetic.constants,
+  impl.arithmetic.functions,
+  impl.arithmetic.tree as parse-tree,
+  impl.units.invert-unit,
+  impl.units.multiply-unit,
+  impl.units.pow-unit,
+  impl.units.resolve-unit,
+  impl.utility.read-value,
+)
 
 #let fitter = plugin("zero-fit.wasm")
 #let zc-units = zero-calc.impl.units
