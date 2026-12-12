@@ -166,6 +166,11 @@
   )
 }
 
+/// A result as a zero-calc quantity, or as the plain float with `float: true`. `round`: zero's
+/// rounding options, merged into the default of 4 significant figures.
+#let result-value(value, uncertainty, unit, float: false, round: (:)) = if float { value } else {
+  parameter-quantity(value, uncertainty, unit, round: round)
+}
 #let statistic(value, ..args) = if value == none { none } else {
   let (round, named) = round-option(args)
   zero-num(value, round: (mode: "places", precision: 4, pad: true) + round, ..named)

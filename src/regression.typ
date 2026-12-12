@@ -16,7 +16,7 @@
 ///
 /// // read a concentration off the line
 /// #let (c, _) = zfit.map(reg, y: 0.35)
-/// $A = 0.35 => c = #zi.declare("mg mL^-1")(calc.round(c.first(), digits: 3))$
+/// $A = 0.35 => c = #c.first()$
 /// ```
 ///
 /// -> dictionary

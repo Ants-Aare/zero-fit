@@ -8,12 +8,14 @@
 /// #zfit.average(l, unit: zi.mm)
 /// ```
 ///
-/// -> content
+/// -> content | float
 #let average(
   /// The values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2"` or `"1,2"`. Values in different units are converted to the unit of the first one. -> array
   values,
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
+  /// `true` returns a plain float in the unit of the result instead of a zero-calc quantity. -> bool
+  float: false,
 ) = {
   import "utility.typ": mean-with-error, parameter-quantity, read-values
   let d = read-values(values, unit)
@@ -29,7 +31,7 @@
 /// #zfit.weighted-average((zi.m("2.31+-0.05"), zi.m("2.27+-0.02"), zi.m("2.35+-0.10")))
 /// ```
 ///
-/// -> content
+/// -> content | float
 #let weighted-average(
   /// The values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2"` or `"1,2"`. Values in different units are converted to the unit of the first one. -> array
   values,
@@ -37,6 +39,8 @@
   errors: none,
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
+  /// `true` returns a plain float in the unit of the result instead of a zero-calc quantity. -> bool
+  float: false,
 ) = {
   import "utility.typ": parameter-quantity, read-axis
   assert(type(values) == array and values.len() > 0, message: "zero-fit: `values` must be a non-empty array.")
@@ -58,12 +62,14 @@
 /// #zfit.median(l)
 /// ```
 ///
-/// -> content
+/// -> content | float
 #let median(
   /// The values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2"` or `"1,2"`. Values in different units are converted to the unit of the first one. -> array
   values,
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
+  /// `true` returns a plain float in the unit of the result instead of a zero-calc quantity. -> bool
+  float: false,
 ) = {
   import "utility.typ": interpolate-percentile, parameter-quantity, read-values
   let d = read-values(values, unit)
@@ -82,6 +88,8 @@
   values,
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
+  /// `true` returns plain floats in the unit of the result instead of zero-calc quantities. -> bool
+  float: false,
 ) = {
   import "utility.typ": modes, parameter-quantity, read-values
   let d = read-values(values, unit)
@@ -97,12 +105,14 @@
 /// #zfit.variance(l)
 /// ```
 ///
-/// -> content
+/// -> content | float
 #let variance(
   /// The values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2"` or `"1,2"`. Values in different units are converted to the unit of the first one. -> array
   values,
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
+  /// `true` returns a plain float in the unit of the result instead of a zero-calc quantity. -> bool
+  float: false,
 ) = {
   import "utility.typ": assert-at-least, parameter-quantity, read-values, sample-variance
   import "lib/zero-calc/src/zero-calc.typ": impl.units.pow-unit
@@ -120,12 +130,14 @@
 /// #zfit.std(l)
 /// ```
 ///
-/// -> content
+/// -> content | float
 #let std(
   /// The values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2"` or `"1,2"`. Values in different units are converted to the unit of the first one. -> array
   values,
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
+  /// `true` returns a plain float in the unit of the result instead of a zero-calc quantity. -> bool
+  float: false,
 ) = {
   import "utility.typ": assert-at-least, parameter-quantity, read-values, sample-variance
   let d = read-values(values, unit)
@@ -142,7 +154,7 @@
 /// #zfit.standard-error(l)
 /// ```
 ///
-/// -> content
+/// -> content | float
 #let standard-error(
   /// The values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2"` or `"1,2"`. Values in different units are converted to the unit of the first one. -> array
   values,
@@ -165,7 +177,7 @@
 /// #zfit.percentile(l, 0.95)
 /// ```
 ///
-/// -> content
+/// -> content | float
 #let percentile(
   /// The values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2"` or `"1,2"`. Values in different units are converted to the unit of the first one. -> array
   values,
@@ -186,7 +198,7 @@
 /// #zfit.covariance((1, 2, 3, 4).map(zi.s), (2.1, 3.9, 6.2, 7.8).map(zi.m))
 /// ```
 ///
-/// -> content
+/// -> content | float
 #let covariance(
   /// The first values, the same kinds as for `zfit.average`. -> array
   x,
@@ -215,7 +227,7 @@
 /// #zfit.correlation((1, 2, 3, 4), (2.1, 3.9, 6.2, 7.8))
 /// ```
 ///
-/// -> content
+/// -> content | float
 #let correlation(
   /// The first values, the same kinds as for `zfit.average`. -> array
   x,
