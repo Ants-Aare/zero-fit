@@ -1,6 +1,11 @@
 #import "utility.typ"
 #import "models.typ"
 
+#let linspace(start, stop, num) = {
+  if num == 1 { return (float(start),) }
+  range(num).map(i => start + (stop - start) * i / (num - 1))
+}
+
 /// Evaluate a regression: y at given x values, x at given y values, or points along the fitted curve as `(xs, ys)`.
 ///
 /// - `zfit.map(reg)`: `samples` points over the measured x range (or `domain`), e.g. to plot the fit with `lq.plot(..zfit.map(reg))`
@@ -33,15 +38,12 @@
   /// How many points to sample without `x` and `y`. -> int
   samples: 100,
 ) = {
-  assert(
-    type(regression) == dictionary and "fit" in regression,
-    message: "zero-fit: map needs the result of a regression, got " + repr(regression),
-  )
+  utility.assert-regression(regression, "map")
   assert(x == auto or y == auto, message: "zero-fit: map takes either `x` or `y`, not both.")
   let fit = regression.fit
   let floats(values, unit) = {
     let values = if type(values) == array { values } else { (values,) }
-    values.map(v => utility.to-unit(utility.read-value(v), unit).float)
+    values.map(v => utility.read-float(v, unit))
   }
   let domain = if domain == auto { none } else {
     assert(
@@ -56,7 +58,7 @@
   }
   let xs = if x != auto { floats(x, fit.x-unit) } else {
     let (lo, hi) = if domain != none { domain } else { fit.x-range }
-    utility.linspace(lo, hi, samples)
+    linspace(lo, hi, samples)
   }
   return (xs, models.evaluate(fit.plugin-model, fit.params, xs))
 }
