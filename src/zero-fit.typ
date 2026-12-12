@@ -1,3 +1,6 @@
 #import "regression.typ"
-#import "map.typ"
 #import "display.typ"
+#import "statistics.typ": *
+#import "map.typ": map
+#import "help.typ": help
+#import "impl.typ"

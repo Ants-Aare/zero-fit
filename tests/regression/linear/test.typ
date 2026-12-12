@@ -1,8 +1,8 @@
+// Linear regression with lilaq: ordinary, weighted and effective variance.
 #import "/src/zero-fit.typ": *
-// #import "/src/lib/zero-calc/src/zero-calc.typ": *
-#import "/src/lib/zero-calc/src/lib/zero/src/zero.typ": *
+#import "@preview/zero:0.7.1": *
 #import "@preview/suiji:0.5.1"
-#import "@preview/lilaq:0.6.0"
+#import "@preview/lilaq:0.6.0" as lq
 #set page(width: auto, height: auto, margin: .5em)
 
 #let rng = suiji.gen-rng-f(42)
@@ -11,41 +11,22 @@
 #let yerr = (1,) * x.len()
 #let xerr = (1,) * x.len()
 
-#let reg = regression.linear(x, y, x-unit: zi.m, y-unit: zi.s())
+#let reg = regression.linear(x, y, x-unit: zi.s, y-unit: zi.m)
 #let reg2 = regression.linear(x, y, yerr: yerr)
 #let reg3 = regression.linear(x, y, yerr: yerr, xerr: xerr)
 
-// #solve.linear(reg, x: 100)
-
-#lilaq.diagram(
+#lq.diagram(
   width: 12cm,
   height: 8cm,
-  lilaq.plot(
-    x,
-    y,
-    yerr: yerr,
-    xerr: xerr,
-    stroke: none,
-  ),
-  lilaq.plot(
-    label: display.linear(reg),
-    ..map.linear(reg, x: (0, 100)),
-    mark: none,
-  ),
-  lilaq.plot(
-    ..map.linear(reg2, x: (0, 100)),
-    mark: none,
-  ),
-  lilaq.plot(
-    ..map.linear(reg3, x: (0, 100)),
-    mark: none,
-  ),
+  legend: (position: top + left),
+  lq.plot(x, y, yerr: yerr, xerr: xerr, stroke: none, mark-size: 2pt),
+  lq.plot(label: display.equation(reg), ..map(reg), mark: none),
+  lq.plot(label: [weighted], ..map(reg2), mark: none),
+  lq.plot(label: [effective variance], ..map(reg3), mark: none),
 )
 
-
-
 #grid(
-  columns: 2,
+  columns: 3,
   column-gutter: 0.5em,
-  display.linear-result(reg), display.linear-result(reg2),
+  display.table(reg), display.table(reg2), display.table(reg3),
 )

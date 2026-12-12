@@ -1,0 +1,71 @@
+# Runs the tests on every push and pull request to main:
+# the Rust tests of the plugin, the tytanic tests and the error-message tests.
+# See https://typst-community.github.io/tytanic/guides/ci.html
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      # the wasm plugin is not committed, it is built here
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: plugin
+
+      - name: Install tytanic
+        uses: taiki-e/cache-cargo-install-action@v2
+        with:
+          tool: tytanic@0.4.1
+
+      # tests/fail.sh and the manual need the Typst CLI (tytanic brings its own Typst)
+      - name: Install Typst
+        uses: typst-community/setup-typst@v5
+        with:
+          typst-version: 0.15.1
+
+      - name: Rust tests
+        run: make test-rust
+
+      - name: Build the plugin
+        run: make wasm
+
+      - name: Tytanic tests
+        run: tt run --no-fail-fast
+
+      - name: Error-message tests
+        if: always()
+        run: sh tests/fail.sh
+
+      # also checks that every example in the doc comments compiles
+      - name: Manual
+        if: always()
+        run: make manual
+
+      - name: Archive artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artifacts
+          path: |
+            tests/**/diff/*.png
+            tests/**/out/*.png
+            tests/**/ref/*.png
+            docs/manual.pdf
+          retention-days: 5
