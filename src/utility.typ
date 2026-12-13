@@ -118,13 +118,16 @@
 
 /// Uncertainty to show: none if missing or at round-off level (exact data).
 #let shown-uncertainty(value, uncertainty) = {
-  if uncertainty == none or not is-finite(uncertainty) or uncertainty <= 1e-12 * calc.abs(value) { none } else {
+  if (
+    uncertainty == none or not is-finite(uncertainty) or not is-finite(value) or uncertainty <= 1e-12 * calc.abs(value)
+  ) { none } else {
     uncertainty
   }
 }
 
 /// Power of ten used to display a value: none between 1e-3 and 1e4.
 #let display-exponent(value, uncertainty) = {
+  if not is-finite(value) { return 0 }
   let magnitude = calc.max(calc.abs(value), if uncertainty != none { uncertainty } else { 0 })
   if magnitude == 0 { magnitude = 1 }
   let e = calc.floor(calc.log(magnitude, base: 10))
@@ -171,6 +174,21 @@
 #let result-value(value, uncertainty, unit, float: false, round: (:)) = if float { value } else {
   parameter-quantity(value, uncertainty, unit, round: round)
 }
+
+/// Rounding of a spread (standard deviation, variance, ...): 2 significant figures, like an uncertainty.
+#let spread-round = (mode: "figures", precision: 2)
+
+/// Rounding of a position (median, percentile, ...): to the last digit of the mean, whose standard
+/// error `error` is shown with 2 significant figures. Without a standard error, the default.
+#let position-round(value, error) = {
+  if error == none or not is-finite(error) or error <= 0 or not is-finite(value) { return (:) }
+  let place(x) = calc.floor(calc.log(x, base: 10))
+  let step = calc.pow(10.0, place(error) - 1)
+  let last = place(calc.round(error / step) * step) - 1
+  if value == 0 { return (mode: "places", precision: calc.max(-last, 0)) }
+  (mode: "figures", precision: calc.max(place(calc.abs(value)) - last + 1, 1))
+}
+
 #let statistic(value, ..args) = if value == none { none } else {
   let (round, named) = round-option(args)
   zero-num(value, round: (mode: "places", precision: 4, pad: true) + round, ..named)
