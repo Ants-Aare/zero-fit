@@ -184,7 +184,7 @@
   regression,
   /// The legend entry of the line. `auto` uses `zfit.display.equation(regression)`, a dictionary passes its entries to `zfit.display.equation`, e.g. `(r-squared: false, show-units: false)`, and `none` leaves it out. -> auto | none | content | dictionary
   label: auto,
-  /// The x range of the line, e.g. `(0, 10)`. `auto` uses the range of the data. Values may be quantities. -> auto | array
+  /// The x range of the line, e.g. `(0, 10)`. `auto` covers all data points, the excluded ones too, and 5% of that range on each side. Values may be quantities. -> auto | array
   domain: auto,
   /// How many points of the model the line is drawn through. -> int
   samples: 100,
@@ -225,16 +225,17 @@
   )
   let plots = ()
   let left-out = fit.at("excluded", default: none)
+  let lighten = 33%
   if show-excluded and left-out != none and left-out.x.len() > 0 {
     let base = (shared + data).at("color", default: auto)
-    let light = if type(base) == color { (color: base.lighten(60%)) } else { (:) }
+    let light = if type(base) == color { (color: base.lighten(lighten)) } else { (:) }
     let excluded-plot = points(left-out, data + (label: none) + light + excluded)
     if "color" not in light + excluded {
       // no color given: take the cycle color of the data points and lighten it
       // (lilaq keeps the cycle color in `circle.fill`)
       let render = excluded-plot.plot
       excluded-plot.plot = (plot, transform) => context {
-        set circle(fill: circle.fill.lighten(60%))
+        set circle(fill: circle.fill.lighten(lighten))
         render(plot, transform)
       }
     }
@@ -243,8 +244,14 @@
     plots.push(excluded-plot)
   }
   if show-data { plots.push(points(fit.data, data)) }
+  let domain = if domain != auto { domain } else {
+    let xs = fit.data.x + if left-out != none { left-out.x } else { () }
+    let (lo, hi) = (calc.min(..xs), calc.max(..xs))
+    let margin = 0.05 * (hi - lo)
+    (lo - margin, hi + margin)
+  }
   plots.push(lq.plot(
-    ..map(regression, domain: domain, samples: samples),
+    ..map(regression, domain: domain, samples: samples, float: true),
     ..(mark: none, label: label) + shared + line,
   ))
   if info-table != none {
