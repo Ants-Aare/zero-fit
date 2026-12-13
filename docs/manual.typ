@@ -53,6 +53,10 @@ You can display your regressions using `zfit.display` and perform calculations a
 
 There are also many general purpose statistics methods such as `zfit.average`, `zfit.std`, etc.
 
+Regressions, `zfit.map` and the statistics return zero-calc quantities, or plain floats with
+`float: true`. #raw("#import \"@preview/zero-fit:0.7.1\": floats as zfit", lang: "typ") gives the
+same API with `float: true` as the default.
+
 Everything in this manual can also be printed into your own document with
 #raw("#zfit.help()", lang: "typ"), e.g. #raw("#zfit.help(\"regression.linear\")", lang: "typ").
 

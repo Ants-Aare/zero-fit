@@ -1,3 +1,6 @@
 [submodule "src/lib/zero-calc"]
 	path = src/lib/zero-calc
 	url = https://github.com/Ants-Aare/zero-calc
+[submodule "src/lib/zero"]
+	path = src/lib/zero
+	url = https://github.com/Ants-Aare/zero
