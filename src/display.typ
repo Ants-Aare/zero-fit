@@ -66,9 +66,13 @@
   if r-squared { body + [; $R^2 = #utility.statistic(fit.r-squared)$] } else { body }
 }
 
-/// Show a regression as a table of the fitted parameters and the goodness of fit.
+/// Show a regression or a summary as a table: the fitted parameters and the goodness of fit, or the statistics of `zfit.summary`.
 ///
-/// The table lists every parameter with its uncertainty and unit, $R^2$, the reduced $chi^2$ for weighted fits and the method; the degrees of freedom with `omit-dof: false`. Each row except the parameters can be left out.
+/// For a regression, the table lists every parameter with its uncertainty and unit, $R^2$, the reduced $chi^2$ for weighted fits and the method; the degrees of freedom with `omit-dof: false`. Each row except the parameters can be left out.
+///
+/// For a summary, it lists each statistic of the dictionary, in the order of `zfit.summary`, rounded like `zfit.summary` rounds them. Remove entries from the dictionary to leave rows out; the mode is left out when no value repeats. Summaries with `float: true` work too.
+///
+/// The text follows the language of the document (`set text(lang: "de")`), for English, German, French, Spanish, Italian, Portuguese, Dutch, Russian, Chinese, Japanese, Hindi and Arabic.
 ///
 /// ```example
 /// #let reg = zfit.regression.exponential(
@@ -84,17 +88,24 @@
 /// )
 /// ```
 ///
+/// ```example
+/// #let s = zfit.summary((12.1, 12.4, 11.9, 12.2, 12.4).map(zi.cm))
+/// #let _ = s.remove("mode")
+/// #set text(lang: "de")
+/// #zfit.display.table(s)
+/// ```
+///
 /// -> content
 #let table(
-  /// The result of a regression, e.g. from `zfit.regression.linear`. -> dictionary
-  regression,
-  /// Whether to leave out $R^2$. -> bool
+  /// The result of a regression, e.g. from `zfit.regression.linear`, or of `zfit.summary`. -> dictionary
+  result,
+  /// Whether to leave out $R^2$ (regressions). -> bool
   omit-r-squared: false,
-  /// Whether to leave out the degrees of freedom. -> bool
+  /// Whether to leave out the degrees of freedom (regressions). -> bool
   omit-dof: true,
-  /// Whether to leave out the method. -> bool
+  /// Whether to leave out the method (regressions). -> bool
   omit-method: false,
-  /// Options for the parameters, like the further arguments of `zfit.display.equation`: `show-error`, `show-units`, `round`, `exponent`, ... -> dictionary
+  /// Options for the values: the parameters of a regression or the statistics of a summary. Like the further arguments of `zfit.display.equation`: `show-error`, `show-units`, `round`, `exponent`, ... -> dictionary
   values: (:),
   /// Options for zero's `num` for $R^2$, e.g. `(round: (precision: 3))`. The default is 4 decimal places. -> dictionary
   r-squared: (:),
@@ -102,10 +113,77 @@
   ..args,
 ) = {
   import "utility.typ"
+  import "locale.typ"
   import "lib/zero/src/zero.typ": nonum, ztable
   utility.assert-type(values, dictionary, "values", expected: "a dictionary of options")
   utility.assert-type(r-squared, dictionary, "r-squared", expected: "a dictionary of options for zero's num")
-  let fit = regression.fit
+  let statistics = (
+    "n",
+    "average",
+    "median",
+    "mode",
+    "min",
+    "max",
+    "variance",
+    "std",
+    "standard-error",
+    "percentile-25",
+    "percentile-75",
+    "percentile-95",
+  )
+  let is-summary = (
+    type(result) == dictionary and result.len() > 0 and result.keys().all(k => k in statistics)
+  )
+  assert(
+    is-summary or (type(result) == dictionary and "fit" in result),
+    message: "zero-fit: display.table needs the result of a regression or of zfit.summary, got " + repr(result),
+  )
+  let make-table(header, rows) = ztable(
+    format: (none, auto),
+    columns: 2,
+    align: (left, right),
+    stroke: 0.5pt,
+    ..args,
+    ..header,
+    ..rows,
+  )
+
+  if is-summary {
+    // each statistic keeps its own rounding; a summary of floats gets the rounding of `zfit.summary`
+    let (user-round, options) = utility.round-option(arguments(..values))
+    let error = result.at("standard-error", default: none)
+    let error = if error != none { utility.read-value(error).float }
+    let cell(key, value) = if value == none { nonum[–] } else {
+      let v = utility.read-value(value)
+      let stored = if v.data != none { v.data.at("round", default: none) }
+      let round = if stored != none { stored } else if key in ("variance", "std", "standard-error") {
+        utility.spread-round
+      } else if key in ("n", "average") { (:) } else { utility.position-round(v.float, error) }
+      utility.parameter-quantity(v.float, v.uncertainty, v.unit, ..options, round: round + user-round)
+    }
+    // with no repeated value every value is a mode, which says nothing
+    let n = result.at("n", default: none)
+    let no-mode = "mode" in result and n != none and n > 1 and result.mode.len() == n
+    return context {
+      let rows = statistics
+        .filter(key => key in result and not (key == "mode" and no-mode))
+        .map(key => {
+          let value = result.at(key)
+          let label = if key.starts-with("percentile-") {
+            [#locale.term("percentile") #key.trim("percentile-", at: start) %]
+          } else { locale.term(key) }
+          let shown = if key == "n" { nonum[#value] } else if key == "mode" {
+            let modes = value.map(v => cell(key, v))
+            if modes.len() == 1 { modes.first() } else { nonum(modes.join(", ")) }
+          } else { cell(key, value) }
+          (label, shown)
+        })
+        .flatten()
+      make-table((), rows)
+    }
+  }
+
+  let fit = result.fit
   let rows = fit
     .names
     .map(n => (
@@ -119,21 +197,19 @@
   if fit.reduced-chi-squared != none {
     rows += ($chi^2 slash nu$, nonum(utility.statistic(fit.reduced-chi-squared)))
   }
-  if not omit-dof {
-    rows += ([Degrees of freedom], nonum([#regression.dof]))
+  context {
+    let rows = rows
+    if not omit-dof {
+      rows += (locale.term("dof"), nonum([#result.dof]))
+    }
+    if not omit-method {
+      rows += (locale.term("method"), locale.method(result.method))
+    }
+    make-table(
+      (std.table.header(std.table.cell(colspan: 2, align: center, (fit.symbolic)(fit.x-label, fit.y-label))),),
+      rows,
+    )
   }
-  if not omit-method {
-    rows += ([Method], regression.method)
-  }
-  ztable(
-    format: (none, auto),
-    columns: 2,
-    align: (left, right),
-    stroke: 0.5pt,
-    ..args,
-    std.table.header(std.table.cell(colspan: 2, align: center, (fit.symbolic)(fit.x-label, fit.y-label))),
-    ..rows,
-  )
 }
 
 /// Plot a regression with lilaq: the data as points with error bars and the fitted model as a line, to spread into `lq.diagram`.
