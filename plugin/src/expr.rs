@@ -89,10 +89,12 @@ impl Tape {
     pub fn from_value(value: &Value, n_params: usize) -> Result<Tape, String> {
         let mut tape = Tape { nodes: Vec::new(), n_params };
         tape.push(value)?;
-        if !tape.nodes.iter().any(|n| n.op == Op::X) {
-            return Err("the model does not depend on the independent variable".into());
-        }
         Ok(tape)
+    }
+
+    /// Whether the expression contains x: needed to fit it, not to evaluate it (a derivative can be constant).
+    pub fn uses_x(&self) -> bool {
+        self.nodes.iter().any(|n| n.op == Op::X)
     }
 
     fn push(&mut self, value: &Value) -> Result<usize, String> {

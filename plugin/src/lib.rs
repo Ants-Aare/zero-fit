@@ -2,6 +2,7 @@
 //! user-defined models (expression trees from Typst), evaluates them and
 //! solves them for x. Input and output are CBOR maps.
 
+pub mod diff;
 pub mod expr;
 pub mod hypothesis;
 pub mod inverse;
@@ -81,6 +82,9 @@ pub fn fit(input: &[u8]) -> Result<Vec<u8>, String> {
 
 pub fn run_fit(map: &[(Value, Value)]) -> Result<Fit, String> {
     let model = model(map)?;
+    if !model.tape.uses_x() {
+        return Err("the model does not depend on the independent variable".into());
+    }
     let m = model.n_params();
     let x = required(map, "x")?;
     let y = required(map, "y")?;
@@ -354,6 +358,15 @@ pub fn propagate(input: &[u8]) -> Result<Vec<u8>, String> {
         out.push(("measurement", nums(&variance)));
     }
     encode(out)
+}
+
+/// The derivative of an expression (`expr`, in the format of custom models) with respect to x,
+/// simplified, in the same format.
+#[cfg_attr(target_arch = "wasm32", wasm_func)]
+pub fn differentiate(input: &[u8]) -> Result<Vec<u8>, String> {
+    let map = decode(input)?;
+    let expr = diff::read(field(&map, "expr").ok_or("missing `expr`")?)?;
+    encode(vec![("expr", diff::write(&diff::differentiate(&expr)))])
 }
 
 #[cfg(test)]

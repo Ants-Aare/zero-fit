@@ -84,7 +84,7 @@ impl Model {
             let kind = match name.as_str() {
                 "polynomial" => {
                     let degree = field(map, "degree").and_then(as_f64).ok_or("polynomial without `degree`")?;
-                    if degree < 1.0 || degree.fract() != 0.0 {
+                    if degree < 0.0 || degree.fract() != 0.0 {
                         return Err(format!("invalid polynomial degree {degree}"));
                     }
                     Kind::Polynomial(degree as usize)
