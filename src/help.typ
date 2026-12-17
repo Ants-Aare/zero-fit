@@ -4,6 +4,7 @@
   "": ("map.typ", "statistics.typ", "help.typ"),
   "regression": ("regression.typ",),
   "display": ("display.typ",),
+  "test": ("tests.typ",),
 )
 
 #let help-box(body) = block(

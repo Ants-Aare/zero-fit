@@ -128,7 +128,7 @@
   import "utility.typ"
   import "locale.typ"
   import "confidence.typ" as intervals
-  import "lib/zero/src/zero.typ": nonum, ztable
+  import "lib/zero/src/zero.typ": nonum, num, ztable
   utility.assert-type(values, dictionary, "values", expected: "a dictionary of options")
   utility.assert-type(r-squared, dictionary, "r-squared", expected: "a dictionary of options for zero's num")
   let statistics = (
@@ -148,9 +148,11 @@
   let is-summary = (
     type(result) == dictionary and result.len() > 0 and result.keys().all(k => k in statistics)
   )
+  let is-test = type(result) == dictionary and "test" in result and "statistic" in result
   assert(
-    is-summary or (type(result) == dictionary and "fit" in result),
-    message: "zero-fit: display.table needs the result of a regression or of zfit.summary, got " + repr(result),
+    is-summary or is-test or (type(result) == dictionary and "fit" in result),
+    message: "zero-fit: display.table needs the result of a regression, of zfit.summary or of a zfit.test, got "
+      + repr(result),
   )
   let make-table(header, rows) = ztable(
     format: (none, auto),
@@ -161,6 +163,76 @@
     ..header,
     ..rows,
   )
+
+  if is-test {
+    assert(
+      confidence == none,
+      message: "zero-fit: the level of a test is set with the `confidence` of the test, not of display.table.",
+    )
+    let (user-round, options) = utility.round-option(arguments(..values))
+    let quantity(value, e: auto) = if value == none { nonum[–] } else {
+      let v = utility.read-value(value)
+      let stored = if v.data != none { v.data.at("round", default: none) }
+      let round = if stored != none { stored } else { (:) }
+      utility.parameter-quantity(v.float, v.uncertainty, v.unit, e: e, ..options, round: round + user-round)
+    }
+    let number(value) = nonum(utility.statistic(value))
+    let kind = result.test
+    return context {
+      let term = locale.term
+      let name = if kind == "t" { term("t-" + result.method) } else if (
+        kind == "f"
+      ) { term("f-test") } else { term(kind) }
+      let symbol = (t: $t$, f: $F$, anova: $F$, grubbs: $G$, dixon: $Q$).at(kind)
+      let rows = ()
+      if kind == "t" {
+        let estimate = (one-sample: "average", paired: "mean-difference").at(result.method, default: "difference")
+        if result.means.len() == 2 {
+          rows += result.means.enumerate().map(((i, m)) => ([#term("average") (#(i + 1))], quantity(m))).flatten()
+        }
+        rows += (term(estimate), quantity(result.estimate))
+      }
+      if kind == "f" { rows += (term("variance-ratio"), quantity(result.estimate)) }
+      if kind in ("t", "f") {
+        let (lo, hi) = result.interval
+        // the bounds in the power of ten of the estimate
+        let estimate = utility.read-value(result.estimate)
+        let e = utility.display-exponent(estimate.float, estimate.uncertainty)
+        let side(v, infinite) = if v == none { infinite } else { quantity(v, e: e) }
+        rows += (
+          [#num(result.level / 1%, round: (precision: none)) % #term("confidence-interval")],
+          nonum[$[$#side(lo, $-infinity$), #side(hi, $infinity$)$]$],
+        )
+        let target = if kind == "f" { $1$ } else if result.mu == none { $0$ } else { quantity(result.mu) }
+        let parameter = if kind == "f" { $sigma_1^2 slash sigma_2^2$ } else if result.method == "one-sample" {
+          $mu$
+        } else if result.method == "paired" { $mu_"d"$ } else { $mu_1 - mu_2$ }
+        let relation = (two-sided: $!=$, less: $<$, greater: $>$).at(result.alternative)
+        rows += (term("alternative"), nonum[$#parameter #relation$ #target])
+      }
+      if kind == "anova" {
+        rows += result.means.enumerate().map(((i, m)) => ([#term("group") #(i + 1)], quantity(m))).flatten()
+      }
+      if kind in ("grubbs", "dixon") { rows += (term("suspect"), quantity(result.suspect)) }
+      rows += ([#term("statistic") #symbol], number(result.statistic))
+      if "dof" in result {
+        let dof(v) = if type(v) == int { str(v) } else { utility.statistic(v, round: (precision: 2)) }
+        rows += (term("dof"), nonum(if type(result.dof) == array { result.dof.map(dof).join(", ") } else { dof(result.dof) }))
+      }
+      if "critical" in result { rows += (term("critical-value"), number(result.critical)) }
+      if result.p != none {
+        rows += (
+          term("p-value"),
+          nonum(if result.p < 1e-4 { [< #utility.statistic(1e-4)] } else { utility.statistic(result.p) }),
+        )
+      }
+      let verdict = if "outlier" in result {
+        if result.outlier { term("outlier") } else { term("no-outlier") }
+      } else if result.significant { term("significant") } else { term("not-significant") }
+      rows += (term("result"), nonum(verdict))
+      make-table((std.table.header(std.table.cell(colspan: 2, align: center, name)),), rows)
+    }
+  }
 
   if is-summary {
     // each statistic keeps its own rounding; a summary of floats gets the rounding of `zfit.summary`
@@ -246,6 +318,53 @@
       rows,
     )
   }
+}
+
+/// Report a statistical test inline, e.g. $t(4) = 2.45$, $p = 0.035$.
+///
+/// The statistic with its degrees of freedom and the p-value; for the outlier tests the statistic, its critical value and, for Grubbs's test, the p-value. Values of $p$ below 0.001 are shown as $p < 0.001$.
+///
+/// ```example
+/// #let a = (0.412, 0.398, 0.425, 0.405, 0.418)
+/// #let b = (0.436, 0.429, 0.452, 0.426, 0.441)
+/// #zfit.display.test(zfit.test.t(a, b)) \
+/// #zfit.display.test(zfit.test.t(a, b, paired: true)) \
+/// #zfit.display.test(zfit.test.anova(a, b, (0.41, 0.43, 0.42))) \
+/// #zfit.display.test(zfit.test.grubbs((10.1, 10.3, 9.9, 10.2, 10.0, 11.4)))
+/// ```
+///
+/// -> content
+#let test(
+  /// The result of a test from `zfit.test`. -> dictionary
+  result,
+  /// The decimal places of the statistic and the degrees of freedom. -> int
+  digits: 2,
+  /// The decimal places of the p-value; smaller values are shown as $p < 10^(-"digits")$. -> int
+  p-digits: 3,
+) = {
+  import "utility.typ"
+  import "lib/zero/src/zero.typ": num
+  assert(
+    type(result) == dictionary and "test" in result and "statistic" in result,
+    message: "zero-fit: display.test needs the result of a zfit.test, got " + repr(result),
+  )
+  utility.assert-type(digits, int, "digits", expected: "a number of decimal places")
+  utility.assert-type(p-digits, int, "p-digits", expected: "a number of decimal places")
+  let places(v, n) = num(v, round: (mode: "places", precision: n, pad: true))
+  let dof(v) = if type(v) == int { str(v) } else { places(v, digits) }
+  let symbol = (t: $t$, f: $F$, anova: $F$, grubbs: $G$, dixon: $Q$).at(result.test)
+  let statistic = places(result.statistic, digits)
+  let parts = if "dof" in result {
+    let d = if type(result.dof) == array { result.dof.map(dof).join(", ") } else { dof(result.dof) }
+    ($#symbol (#d) = #statistic$,)
+  } else {
+    ($#symbol = #statistic$, $#symbol _"crit" = #places(result.critical, digits)$)
+  }
+  if result.p != none {
+    let limit = calc.pow(10.0, -p-digits)
+    parts.push(if result.p < limit { $p < #places(limit, p-digits)$ } else { $p = #places(result.p, p-digits)$ })
+  }
+  parts.join(", ")
 }
 
 /// Plot a regression with lilaq: the data as points with error bars and the fitted model as a line, to spread into `lq.diagram`.

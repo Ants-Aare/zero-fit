@@ -220,6 +220,38 @@
   result-value(calc.sqrt(sample-variance(d.values) / d.values.len()), none, d.unit, float: float, round: spread-round + round)
 }
 
+/// Calculate the relative standard deviation (coefficient of variation) of the values in percent: $s slash overline(x) dot 100 %$.
+///
+/// Shown with 2 significant figures, like an uncertainty; `round` changes that. With `float: true` the plain number of percent. Needs at least two values and a mean other than zero.
+///
+/// ```example
+/// #let l = (12.1, 12.4, 11.9, 12.2, 12.4).map(zi.cm)
+/// #zfit.rsd(l) \
+/// #zfit.rsd(l, float: true)
+/// ```
+///
+/// -> content | float
+#let rsd(
+  /// The values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2"` or `"1,2"`. Values in different units are converted to the unit of the first one. -> array
+  values,
+  /// `true` returns the plain number of percent instead of a zero-calc quantity. -> bool
+  float: false,
+  /// Options for zero's rounding of the result, merged into the default, e.g. `(mode: "figures", precision: 3)`. -> dictionary
+  round: (:),
+) = {
+  import "utility.typ": (
+    assert-type, assert-at-least, float-average, read-values, resolve-unit, result-value, sample-variance, spread-round,
+  )
+  assert-type(float, bool, "float", expected: "true or false")
+  assert-type(round, dictionary, "round", expected: "a dictionary of zero rounding options")
+  let d = read-values(values, none)
+  assert-at-least(d.values, 2, "rsd")
+  let mean = float-average(d.values)
+  assert(mean != 0, message: "zero-fit: the mean of the values is zero, so their relative standard deviation is not defined.")
+  let percent = calc.sqrt(sample-variance(d.values)) / calc.abs(mean) * 100
+  result-value(percent, none, resolve-unit("%"), float: float, round: spread-round + round)
+}
+
 /// Calculate a percentile of the values, with linear interpolation between the closest ranks.
 ///
 /// Rounded to the last digit of the mean (whose standard error has 2 significant figures), so it matches `zfit.average`; `round` changes that.
@@ -254,6 +286,36 @@
   let d = read-values(values, unit)
   let v = interpolate-percentile(d.values.sorted(), p)
   result-value(v, none, d.unit, float: float, round: position-round(v, mean-with-error(d.values).at(1)) + round)
+}
+
+/// Calculate the interquartile range of the values: the 75th minus the 25th percentile, a spread that ignores outliers.
+///
+/// Shown with 2 significant figures, like an uncertainty; `round` changes that. The percentiles are interpolated like `zfit.percentile`.
+///
+/// ```example
+/// #let l = (12.1, 12.4, 11.9, 12.2, 12.4).map(zi.cm)
+/// #zfit.iqr(l)
+/// ```
+///
+/// -> content | float
+#let iqr(
+  /// The values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2"` or `"1,2"`. Values in different units are converted to the unit of the first one. -> array
+  values,
+  /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
+  unit: none,
+  /// `true` returns a plain float in the unit of the result instead of a zero-calc quantity. -> bool
+  float: false,
+  /// Options for zero's rounding of the result, merged into the default, e.g. `(mode: "figures", precision: 3)`. -> dictionary
+  round: (:),
+) = {
+  import "utility.typ": assert-type, assert-at-least, interpolate-percentile, read-values, result-value, spread-round
+  assert-type(float, bool, "float", expected: "true or false")
+  assert-type(round, dictionary, "round", expected: "a dictionary of zero rounding options")
+  let d = read-values(values, unit)
+  assert-at-least(d.values, 2, "iqr")
+  let sorted = d.values.sorted()
+  let range = interpolate-percentile(sorted, 0.75) - interpolate-percentile(sorted, 0.25)
+  result-value(range, none, d.unit, float: float, round: spread-round + round)
 }
 
 /// Calculate the sample covariance $sum (x - overline(x))(y - overline(y)) slash (n - 1)$ of two arrays, in the unit of x times y.

@@ -14,6 +14,13 @@
   if value == none { float.nan } else { value }
 }
 
+/// The numbers of a test from `zfit.test`, computed by the plugin; problems with the data are reported here.
+#let hypothesis(..args) = {
+  let result = cbor(fitter.hypothesis(cbor.encode(args.named())))
+  if "error" in result { assert(false, message: "zero-fit: " + result.error) }
+  result
+}
+
 /// P(T ≤ t) for Student's t with `dof` degrees of freedom.
 #let t-cdf(t, dof) = distribution("t-cdf", t, dof)
 
@@ -28,6 +35,23 @@
 
 /// The p-quantile of the F distribution.
 #let f-quantile(p, d1, d2) = distribution("f-quantile", p, d1, d2)
+
+/// The level of a statistical test: `95%` or `(level: 95%)`.
+#let level-of(confidence) = {
+  let level = if type(confidence) == dictionary and confidence.keys() == ("level",) { confidence.level } else {
+    confidence
+  }
+  assert(
+    type(level) == ratio and level > 0% and level < 100%,
+    message: "zero-fit: the `confidence` of a test must be a level like 95%, got " + repr(confidence),
+  )
+  float(level / 100%)
+}
+
+#let check-alternative(alternative) = assert(
+  alternative in ("two-sided", "less", "greater"),
+  message: "zero-fit: `alternative` must be \"two-sided\", \"less\" or \"greater\", got " + repr(alternative),
+)
 
 /// The `confidence` option as a dictionary: (distribution: "t" | "normal", level: ratio) or (k: k) or
 /// (sigma: n), or none.

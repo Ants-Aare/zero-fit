@@ -157,10 +157,11 @@
   show-error: true,
   show-units: true,
   constant: false,
+  e: auto,
   ..args,
 ) = {
   let uncertainty = if constant { none } else { shown-uncertainty(value, uncertainty) }
-  let e = display-exponent(value, uncertainty)
+  let e = if e == auto { display-exponent(value, uncertainty) } else { e }
   // a constant (a fixed parameter) is exact: shown as it is and never limits the precision in zcalc
   let round = if constant { (precision: none) } else { (mode: "figures", precision: 4, uncertainty-precision: 2, pad: true) }
   let (user-round, named) = round-option(args)
@@ -178,8 +179,16 @@
 
 /// A result as a zero-calc quantity, or as the plain float with `float: true`. `round`: zero's
 /// rounding options, merged into the default of 4 significant figures.
-#let result-value(value, uncertainty, unit, float: false, round: (:)) = if float { value } else {
-  parameter-quantity(value, uncertainty, unit, round: round)
+#let result-value(value, uncertainty, unit, float: false, round: (:), e: auto) = if float { value } else {
+  parameter-quantity(value, uncertainty, unit, round: round, e: e)
+}
+
+/// Rounding to the last shown digit of an uncertainty `error` (2 significant figures), as decimal places.
+#let places-round(error) = {
+  if error == none or not is-finite(error) or error <= 0 { return (:) }
+  let place(x) = calc.floor(calc.log(x, base: 10))
+  let step = calc.pow(10.0, place(error) - 1)
+  (mode: "places", precision: calc.max(1 - place(calc.round(error / step) * step), 0))
 }
 
 /// Rounding of a spread (standard deviation, variance, ...): 2 significant figures, like an uncertainty.

@@ -2,6 +2,7 @@
 // statistics return plain floats. `#import "@preview/zero-fit:0.7.1": floats as zfit`.
 // `float: false` still gives zero-calc quantities.
 #import "floats/regression.typ"
+#import "floats/test.typ"
 #import "display.typ"
 #import "help.typ": help
 #import "impl.typ"
@@ -32,6 +33,14 @@
 #let std = {
   import "statistics.typ": std
   std.with(float: true)
+}
+#let rsd = {
+  import "statistics.typ": rsd
+  rsd.with(float: true)
+}
+#let iqr = {
+  import "statistics.typ": iqr
+  iqr.with(float: true)
 }
 #let standard-error = {
   import "statistics.typ": standard-error
