@@ -99,10 +99,11 @@
   assert-type(round, dictionary, "round", expected: "a dictionary of zero rounding options")
   let d = read-values(values, unit)
   let v = interpolate-percentile(d.values.sorted(), 0.5)
-  result-value(v, none, d.unit, float: float, round: position-round(v, mean-with-error(d.values).at(1)) + round)
+  if float { return v }
+  result-value(v, none, d.unit, round: position-round(v, mean-with-error(d.values).at(1)) + round)
 }
 
-/// Find the most frequent values, as an array (all values if none repeats).
+/// Find the most frequent values, as an array (several if they are equally frequent), or `none` when no value repeats.
 ///
 /// Rounded to the last digit of the mean (whose standard error has 2 significant figures), so it matches `zfit.average`; `round` changes that.
 ///
@@ -110,7 +111,7 @@
 /// #zfit.mode((3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5))
 /// ```
 ///
-/// -> array
+/// -> array | none
 #let mode(
   /// The values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2"` or `"1,2"`. Values in different units are converted to the unit of the first one. -> array
   values,
@@ -125,8 +126,10 @@
   assert-type(float, bool, "float", expected: "true or false")
   assert-type(round, dictionary, "round", expected: "a dictionary of zero rounding options")
   let d = read-values(values, unit)
+  let found = modes(d.values)
+  if found == none or float { return found }
   let error = mean-with-error(d.values).at(1)
-  modes(d.values).map(v => result-value(v, none, d.unit, float: float, round: position-round(v, error) + round))
+  found.map(v => result-value(v, none, d.unit, round: position-round(v, error) + round))
 }
 
 /// Calculate the sample variance $sum (x - overline(x))^2 slash (n - 1)$, in the squared unit.
@@ -285,7 +288,8 @@
   let p = percentile-fraction(p)
   let d = read-values(values, unit)
   let v = interpolate-percentile(d.values.sorted(), p)
-  result-value(v, none, d.unit, float: float, round: position-round(v, mean-with-error(d.values).at(1)) + round)
+  if float { return v }
+  result-value(v, none, d.unit, round: position-round(v, mean-with-error(d.values).at(1)) + round)
 }
 
 /// Calculate the interquartile range of the values: the 75th minus the 25th percentile, a spread that ignores outliers.
@@ -388,7 +392,7 @@
 ///
 /// The spreads (`variance`, `std`, `standard-error`) are shown with 2 significant figures, the positions (median, mode, minimum, maximum, percentiles) to the last digit of the mean.
 ///
-/// The keys are `n`, `average` (with the standard error), `median`, `mode`, `min`, `max`, `variance`, `std`, `standard-error`, `percentile-25`, `percentile-75` and `percentile-95`. With a single value, `variance`, `std` and `standard-error` are `none`.
+/// The keys are `n`, `average` (with the standard error), `median`, `mode` (`none` when no value repeats), `min`, `max`, `variance`, `std`, `standard-error`, `percentile-25`, `percentile-75` and `percentile-95`. With a single value, `variance`, `std` and `standard-error` are `none`.
 ///
 /// ```example
 /// #let l = (12.1, 12.4, 11.9, 12.2, 12.4).map(zi.cm)
@@ -422,7 +426,7 @@
   let sorted = d.values.sorted()
   let (mean, error) = mean-with-error(d.values)
   // positions to the last digit of the mean, spreads with 2 significant figures
-  let position(v) = result-value(v, none, d.unit, float: float, round: position-round(v, error) + round)
+  let position(v) = if float { v } else { result-value(v, none, d.unit, round: position-round(v, error) + round) }
   let spread(v, unit) = result-value(v, none, unit, float: float, round: spread-round + round)
   let variance = if n >= 2 { sample-variance(d.values) }
   (
@@ -435,7 +439,10 @@
       round: round,
     ),
     median: position(interpolate-percentile(sorted, 0.5)),
-    mode: modes(d.values).map(position),
+    mode: {
+      let found = modes(d.values)
+      if found != none { found.map(position) }
+    },
     min: position(sorted.first()),
     max: position(sorted.last()),
     variance: if variance != none { spread(variance, pow-unit(d.unit, 2)) },

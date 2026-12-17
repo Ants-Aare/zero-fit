@@ -48,6 +48,10 @@
     message: "zero-fit: `" + name + "` must be an array of values, got " + str(type(values)),
   )
   if not allow-empty and values.len() == 0 { assert(false, message: "zero-fit: `" + name + "` is empty.") }
+  // plain numbers: nothing to read or convert (`map(type)` with a built-in function, no closure per value)
+  if values.map(type).dedup().all(t => t == int or t == float) {
+    return (values: values.map(float), errors: (none,) * values.len(), unit: resolve-unit(unit))
+  }
   let data = values.map(v => read-value(v))
   let target = resolve-unit(unit)
   if target == none {
@@ -247,12 +251,25 @@
 /// The mean of floats and its standard error (none for a single value).
 #let mean-with-error(xs) = (float-average(xs), if xs.len() >= 2 { calc.sqrt(sample-variance(xs) / xs.len()) })
 
-/// The most frequent floats, in the order they first appear.
+/// The most frequent floats, in the order they first appear; none when no value repeats.
 #let modes(xs) = {
   let counts = (:)
-  for v in xs { counts.insert(repr(v), counts.at(repr(v), default: 0) + 1) }
-  let most = calc.max(..counts.values())
-  xs.dedup().filter(v => counts.at(repr(v)) == most)
+  for v in xs {
+    let key = repr(v)
+    counts.insert(key, counts.at(key, default: 0) + 1)
+  }
+  let most = calc.max(0, ..counts.values())
+  if most < 2 { return none }
+  // each mode once: remove its count when it is taken
+  let found = ()
+  for v in xs {
+    let key = repr(v)
+    if counts.at(key, default: 0) == most {
+      found.push(v)
+      let _ = counts.remove(key)
+    }
+  }
+  found
 }
 
 #let interpolate-percentile(sorted, p) = {

@@ -81,7 +81,7 @@
 ///
 /// For a regression, the table lists every parameter with its uncertainty and unit, $R^2$, the reduced $chi^2$ for weighted fits and the method; the degrees of freedom with `omit-dof: false`. Each row except the parameters can be left out.
 ///
-/// For a summary, it lists each statistic of the dictionary, in the order of `zfit.summary`, rounded like `zfit.summary` rounds them. Remove entries from the dictionary to leave rows out; the mode is left out when no value repeats. Summaries with `float: true` work too.
+/// For a summary, it lists each statistic of the dictionary, in the order of `zfit.summary`, rounded like `zfit.summary` rounds them. Remove entries from the dictionary to leave rows out; the mode is left out when no value repeats (it is `none`). Summaries with `float: true` work too.
 ///
 /// The text follows the language of the document (`set text(lang: "de")`), for English, German, French, Spanish, Italian, Portuguese, Dutch, Russian, Chinese, Japanese, Hindi and Arabic.
 ///
@@ -255,9 +255,7 @@
       let uncertainty = if key == "average" and v.uncertainty != none { factor * v.uncertainty } else { v.uncertainty }
       utility.parameter-quantity(v.float, uncertainty, v.unit, ..options, round: round + user-round)
     }
-    // with no repeated value every value is a mode, which says nothing
-    let n = result.at("n", default: none)
-    let no-mode = "mode" in result and n != none and n > 1 and result.mode.len() == n
+    let no-mode = "mode" in result and result.mode == none
     return context {
       let rows = statistics
         .filter(key => key in result and not (key == "mode" and no-mode))
