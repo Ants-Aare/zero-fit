@@ -1,7 +1,7 @@
 // The files documenting each namespace of zero-fit, as users see it after
 // `#import "@preview/zero-fit:0.7.1" as zfit`. "" is the top level, `zfit`.
 #let namespaces = (
-  "": ("map.typ", "derive.typ", "statistics.typ", "help.typ"),
+  "": ("map.typ", "derive.typ", "integrate.typ", "statistics.typ", "help.typ"),
   "regression": ("regression.typ",),
   "regression.known": ("known.typ",),
   "display": ("display.typ",),

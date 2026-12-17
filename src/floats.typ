@@ -10,6 +10,10 @@
   import "map.typ": map
   map.with(float: true)
 }
+#let integrate = {
+  import "integrate.typ": integrate
+  integrate.with(float: true)
+}
 #let derive = {
   import "derive.typ": derive
   derive.with(float: true)
