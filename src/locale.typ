@@ -20,6 +20,7 @@
     confidence-interval: "confidence interval",
     confidence-band: "confidence band",
     prediction-band: "prediction band",
+    fixed: "fixed",
   ),
   de: (
     dof: "Freiheitsgrade",
@@ -41,6 +42,7 @@
     confidence-interval: "Konfidenzintervall",
     confidence-band: "Konfidenzband",
     prediction-band: "Vorhersageband",
+    fixed: "fest",
   ),
   fr: (
     dof: "Degrés de liberté",
@@ -62,6 +64,7 @@
     confidence-interval: "intervalle de confiance",
     confidence-band: "bande de confiance",
     prediction-band: "bande de prédiction",
+    fixed: "fixé",
   ),
   es: (
     dof: "Grados de libertad",
@@ -83,6 +86,7 @@
     confidence-interval: "intervalo de confianza",
     confidence-band: "banda de confianza",
     prediction-band: "banda de predicción",
+    fixed: "fijo",
   ),
   it: (
     dof: "Gradi di libertà",
@@ -104,6 +108,7 @@
     confidence-interval: "intervallo di confidenza",
     confidence-band: "banda di confidenza",
     prediction-band: "banda di previsione",
+    fixed: "fisso",
   ),
   pt: (
     dof: "Graus de liberdade",
@@ -125,6 +130,7 @@
     confidence-interval: "intervalo de confiança",
     confidence-band: "banda de confiança",
     prediction-band: "banda de predição",
+    fixed: "fixo",
   ),
   nl: (
     dof: "Vrijheidsgraden",
@@ -146,6 +152,7 @@
     confidence-interval: "betrouwbaarheidsinterval",
     confidence-band: "betrouwbaarheidsband",
     prediction-band: "voorspellingsband",
+    fixed: "vast",
   ),
   ru: (
     dof: "Степени свободы",
@@ -167,6 +174,7 @@
     confidence-interval: "доверительный интервал",
     confidence-band: "доверительная полоса",
     prediction-band: "полоса предсказания",
+    fixed: "фикс.",
   ),
   zh: (
     dof: "自由度",
@@ -188,6 +196,7 @@
     confidence-interval: "置信区间",
     confidence-band: "置信带",
     prediction-band: "预测带",
+    fixed: "固定",
   ),
   ja: (
     dof: "自由度",
@@ -209,6 +218,7 @@
     confidence-interval: "信頼区間",
     confidence-band: "信頼帯",
     prediction-band: "予測帯",
+    fixed: "固定",
   ),
   hi: (
     dof: "स्वातंत्र्य कोटि",
@@ -230,6 +240,7 @@
     confidence-interval: "विश्वास्यता अंतराल",
     confidence-band: "विश्वास्यता पट्टी",
     prediction-band: "पूर्वानुमान पट्टी",
+    fixed: "स्थिर",
   ),
   ar: (
     dof: "درجات الحرية",
@@ -251,6 +262,7 @@
     confidence-interval: "فترة الثقة",
     confidence-band: "نطاق الثقة",
     prediction-band: "نطاق التنبؤ",
+    fixed: "ثابت",
   ),
 )
 

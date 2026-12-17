@@ -150,23 +150,30 @@
 /// - show-error: false shows the value without its uncertainty, rounded
 ///   like the full number
 /// - show-units: false leaves out the unit
-#let parameter-quantity(value, uncertainty, unit, show-error: true, show-units: true, ..args) = {
-  let uncertainty = shown-uncertainty(value, uncertainty)
+#let parameter-quantity(
+  value,
+  uncertainty,
+  unit,
+  show-error: true,
+  show-units: true,
+  constant: false,
+  ..args,
+) = {
+  let uncertainty = if constant { none } else { shown-uncertainty(value, uncertainty) }
   let e = display-exponent(value, uncertainty)
-  let round = (mode: "figures", precision: 4, uncertainty-precision: 2, pad: true)
+  // a constant (a fixed parameter) is exact: shown as it is and never limits the precision in zcalc
+  let round = if constant { (precision: none) } else { (mode: "figures", precision: 4, uncertainty-precision: 2, pad: true) }
   let (user-round, named) = round-option(args)
   if args.pos().len() > 0 { panic("zero-fit: unexpected positional argument " + repr(args.pos().first())) }
-  display-info(
-    make-quantity(
-      value,
-      uncertainty: uncertainty,
-      e: e,
-      round: round + user-round,
-      unit: if show-units { unit },
-      args: arguments(..named),
-    ),
-    part: if show-error { "both" } else { "value" },
+  let quantity = make-quantity(
+    value,
+    uncertainty: uncertainty,
+    e: e,
+    round: round + user-round,
+    unit: if show-units { unit },
+    args: arguments(..named),
   )
+  display-info(if constant { quantity + (constant: true) } else { quantity }, part: if show-error { "both" } else { "value" })
 }
 
 /// A result as a zero-calc quantity, or as the plain float with `float: true`. `round`: zero's

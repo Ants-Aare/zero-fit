@@ -27,3 +27,23 @@
   import "../regression.typ": custom
   custom.with(float: true)
 }
+#let michaelis-menten = {
+  import "../regression.typ": michaelis-menten
+  michaelis-menten.with(float: true)
+}
+#let dose-response = {
+  import "../regression.typ": dose-response
+  dose-response.with(float: true)
+}
+#let logistic = {
+  import "../regression.typ": logistic
+  logistic.with(float: true)
+}
+#let gompertz = {
+  import "../regression.typ": gompertz
+  gompertz.with(float: true)
+}
+#let gaussian = {
+  import "../regression.typ": gaussian
+  gaussian.with(float: true)
+}

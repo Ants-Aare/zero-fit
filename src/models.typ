@@ -29,6 +29,8 @@
 )
 
 #let fitter = plugin("zero-fit.wasm")
+// `float` is a parameter of some functions below, which hides the type
+#let nan = float.nan
 
 #let read-data(x, y, xerr, yerr, x-unit, y-unit) = {
   let xs = utility.read-axis(x, xerr, x-unit, "x")
@@ -43,7 +45,7 @@
     y-unit: ys.unit,
   )
 }
-#let regression-result(model, data, solution, float: false, excluded: none) = {
+#let regression-result(model, data, solution, float: false, excluded: none, free: none, fixed: (), bounds: (:)) = {
   let n = data.x.len()
   let p = solution.params
   let names = model.names
@@ -55,7 +57,7 @@
   }
   let residuals = range(n).map(i => {
     let f = solution.fitted.at(i)
-    if f == none { float.nan } else { data.y.at(i) - f }
+    if f == none { nan } else { data.y.at(i) - f }
   })
   let y-mean = data.y.sum() / n
   let ss-res = residuals.map(r => r * r).sum()
@@ -64,14 +66,16 @@
   let r-squared = if ss-tot <= 1e-24 * scale { if ss-res <= 1e-20 * scale { 1.0 } else { 0.0 } } else {
     1 - ss-res / ss-tot
   }
-  let dof = n - p.len()
+  let dof = n - if free != none { free } else { p.len() }
   let chi-squared = if solution.weighted { solution.chi-squared }
   let reduced = if solution.weighted { chi-squared / dof }
   let units = (model.units)(data.x-unit, data.y-unit, p)
 
   let parameters = (:)
   for (j, name) in names.enumerate() {
-    parameters.insert(name, if float { p.at(j) } else { utility.parameter-quantity(p.at(j), errors.at(j), units.at(j)) })
+    parameters.insert(name, if float { p.at(j) } else {
+      utility.parameter-quantity(p.at(j), errors.at(j), units.at(j), constant: name in fixed)
+    })
   }
   let values = if float {
     (
@@ -113,6 +117,8 @@
       x-range: (calc.min(..data.x), calc.max(..data.x)),
       data: (x: data.x, y: data.y, xerr: data.xerr, yerr: data.yerr),
       excluded: excluded,
+      fixed: fixed,
+      bounds: bounds,
       equation: model.equation,
       symbolic: model.symbolic,
       x-label: model.x-label,
@@ -195,12 +201,13 @@
   math.upright(name)
 })
 
-#let preset(model, names, plugin, units, symbolic, equation, methods: ()) = (
+#let preset(model, names, plugin, units, symbolic, equation, methods: (), expr: none) = (
   model: model,
   methods: methods,
   names: names,
   labels: names.map(n => (n, symbol(n))).to-dict(),
   plugin: plugin,
+  expr: expr,
   units: units,
   symbolic: symbolic,
   equation: equation,
@@ -229,6 +236,7 @@
     (xu, yu, p) => powers.map(k => multiply-unit((yu, pow-unit(xu, -k)))),
     (x, y) => $#y = #terms(j => math.italic(names.at(j)), x).join($+$)$,
     (term, x, y) => $#y = #terms(j => term(names.at(j), j == 0), x).join()$,
+    expr: ("add", ..powers.enumerate().map(((j, k)) => ("mul", ("p", j), ("pow", ("x",), ("num", float(k)))))),
   )
 }
 
@@ -241,6 +249,7 @@
   (x, y) => $#y = a e^(b #x)$,
   (term, x, y) => $#y = #term("a", true) thin e^(#term("b", true) thin #x)$,
   methods: ("log-linear",),
+  expr: ("mul", ("p", 0), ("exp", ("mul", ("p", 1), ("x",)))),
 )
 
 /// y = a ln(x) + b
@@ -251,6 +260,7 @@
   (xu, yu, p) => (yu, yu),
   (x, y) => $#y = a ln(#x) + b$,
   (term, x, y) => $#y = #term("a", true) thin ln(#x) #term("b", false)$,
+  expr: ("add", ("mul", ("p", 0), ("ln", ("x",))), ("p", 1)),
 )
 
 /// y = a x^b
@@ -265,7 +275,203 @@
   (x, y) => $#y = a #x^b$,
   (term, x, y) => $#y = #term("a", true) thin #x^(#term("b", true))$,
   methods: ("log-log",),
+  expr: ("mul", ("p", 0), ("pow", ("x",), ("p", 1))),
 )
+
+// --- models with start values from the data --------------------------------------------
+//
+// The plugin fits these as expressions. `start(data)` gives start values for every parameter,
+// from the shape of the data; `positive` lists parameters whose sign does not matter (σ²).
+
+#let par(i) = ("p", i)
+#let num(v) = ("num", float(v))
+#let var = ("x",)
+
+/// The points sorted by x, as (x, y) pairs.
+#let sorted-points(data) = range(data.x.len()).sorted(key: i => data.x.at(i)).map(i => (data.x.at(i), data.y.at(i)))
+
+/// Least-squares straight line through the points: (slope, intercept), or none.
+#let line-through(xs, ys) = {
+  if xs.len() < 2 { return none }
+  let (mx, my) = (xs.sum() / xs.len(), ys.sum() / ys.len())
+  let sxx = xs.map(v => (v - mx) * (v - mx)).sum()
+  if sxx == 0 { return none }
+  let slope = xs.zip(ys).map(((a, b)) => (a - mx) * (b - my)).sum() / sxx
+  (slope, my - slope * mx)
+}
+
+/// The x where the sorted points first cross `level`, interpolated (in log x if `log` and the x are
+/// positive); the x of the point nearest to `level` if they never cross.
+#let crossing(points, level, log: false) = {
+  for i in range(1, points.len()) {
+    let ((x0, y0), (x1, y1)) = (points.at(i - 1), points.at(i))
+    if (y0 - level) * (y1 - level) <= 0 and y0 != y1 {
+      let t = (level - y0) / (y1 - y0)
+      return if log and x0 > 0 and x1 > 0 { calc.exp(calc.ln(x0) + t * (calc.ln(x1) - calc.ln(x0))) } else {
+        x0 + t * (x1 - x0)
+      }
+    }
+  }
+  points.sorted(key: q => calc.abs(q.at(1) - level)).first().at(0)
+}
+
+#let finite(..values) = values.pos().all(utility.is-finite)
+
+#let expression-model(name, names, labels, expr, units, symbolic, start, x-label: $x$, y-label: $y$, positive: ()) = (
+  model: name,
+  methods: (),
+  names: names,
+  labels: names.zip(labels).to-dict(),
+  plugin: (expr: expr, params: names.len()),
+  expr: expr,
+  units: units,
+  symbolic: symbolic,
+  equation: none,
+  x-label: x-label,
+  y-label: y-label,
+  start: start,
+  positive: positive,
+)
+
+/// v = V_max S / (K_M + S)
+#let michaelis-menten = expression-model(
+  "michaelis-menten",
+  ("V-max", "K-M"),
+  ($V_"max"$, $K_M$),
+  ("div", ("mul", par(0), var), ("add", par(1), var)),
+  (xu, yu, q) => (yu, xu),
+  (x, y) => $#y = (V_"max" #x) / (K_M + #x)$,
+  data => {
+    // Hanes–Woolf: S/v = S/V_max + K_M/V_max
+    let points = sorted-points(data).filter(((x, y)) => x > 0 and y > 0)
+    let line = line-through(points.map(q => q.at(0)), points.map(((x, y)) => x / y))
+    if line != none and line.at(0) > 0 and line.at(1) > 0 and finite(..line) {
+      let v = 1 / line.at(0)
+      return (v, line.at(1) * v)
+    }
+    let v = 1.2 * calc.max(..data.y)
+    (v, crossing(sorted-points(data), v / 2))
+  },
+  x-label: $S$,
+  y-label: $v$,
+)
+
+/// y = Bottom + (Top − Bottom) / (1 + (EC50 / x)^n), or with log10 doses
+/// y = Bottom + (Top − Bottom) / (1 + 10^((log EC50 − x) n))
+#let dose-response(log-dose: false) = {
+  let (bottom, top, mid, hill) = (par(0), par(1), par(2), par(3))
+  let rise = if log-dose {
+    ("pow", num(10), ("mul", ("sub", mid, var), hill))
+  } else { ("pow", ("div", mid, var), hill) }
+  expression-model(
+    "dose-response",
+    ("bottom", "top", if log-dose { "log-ec50" } else { "ec50" }, "hill"),
+    ($"Bottom"$, $"Top"$, if log-dose { $log "EC"_50$ } else { $"EC"_50$ }, $n_H$),
+    ("add", bottom, ("div", ("sub", top, bottom), ("add", num(1), rise))),
+    (xu, yu, q) => (yu, yu, xu, none),
+    if log-dose {
+      (x, y) => $#y = "Bottom" + ("Top" - "Bottom") / (1 + 10^((log "EC"_50 - #x) n_H))$
+    } else {
+      (x, y) => $#y = "Bottom" + ("Top" - "Bottom") / (1 + ("EC"_50 / #x)^(n_H))$
+    },
+    data => {
+      // the plateaus at the lowest and highest dose, the midpoint where the curve crosses half way
+      let points = sorted-points(data)
+      let rising = points.last().at(1) >= points.first().at(1)
+      let (low, high) = (calc.min(..data.y), calc.max(..data.y))
+      let (b, t) = if rising { (low, high) } else { (high, low) }
+      (b, t, crossing(points, (b + t) / 2, log: not log-dose), 1)
+    },
+  )
+}
+
+/// y = K / (1 + e^(−r (x − x0)))
+#let logistic = expression-model(
+  "logistic",
+  ("K", "r", "x0"),
+  ($K$, $r$, $x_0$),
+  ("div", par(0), ("add", num(1), ("exp", ("neg", ("mul", par(1), ("sub", var, par(2))))))),
+  (xu, yu, q) => (yu, invert-unit(xu), xu),
+  (x, y) => $#y = K / (1 + e^(-r (#x - x_0)))$,
+  data => {
+    // K a bit above the highest value, r and x0 from the logit ln(y / (K − y)) = r (x − x0)
+    let points = sorted-points(data)
+    let k = 1.05 * calc.max(..data.y)
+    let inner = points.filter(((x, y)) => y > 0.02 * k and y < 0.98 * k)
+    let line = line-through(inner.map(q => q.at(0)), inner.map(((x, y)) => calc.ln(y / (k - y))))
+    if line != none and line.at(0) != 0 and finite(..line) { return (k, line.at(0), -line.at(1) / line.at(0)) }
+    let (lo, hi) = (points.first().at(0), points.last().at(0))
+    (k, 4 / calc.max(hi - lo, 1e-300), crossing(points, k / 2))
+  },
+)
+
+/// Modified Gompertz growth (Zwietering 1990): y = A exp(−exp(μ_m e / A (λ − x) + 1))
+#let gompertz = expression-model(
+  "gompertz",
+  ("A", "mu", "lambda"),
+  ($A$, $mu_m$, $lambda$),
+  (
+    "mul",
+    par(0),
+    ("exp", ("neg", ("exp", ("add", ("mul", ("div", ("mul", par(1), num(calc.e)), par(0)), ("sub", par(2), var)), num(1))))),
+  ),
+  (xu, yu, q) => (yu, multiply-unit((yu, invert-unit(xu))), xu),
+  (x, y) => $#y = A exp(-exp((mu_m e) / A (lambda - #x) + 1))$,
+  data => {
+    // the steepest rise between neighbouring points and where its tangent leaves zero
+    let points = sorted-points(data)
+    let a = calc.max(..data.y)
+    let steps = range(1, points.len())
+      .filter(i => points.at(i).at(0) > points.at(i - 1).at(0))
+      .map(i => {
+        let ((x0, y0), (x1, y1)) = (points.at(i - 1), points.at(i))
+        ((y1 - y0) / (x1 - x0), (x0 + x1) / 2, (y0 + y1) / 2)
+      })
+    let steepest = steps.sorted(key: s => -s.at(0)).at(0, default: none)
+    if steepest == none or steepest.at(0) <= 0 { return (a, a / calc.max(points.last().at(0) - points.first().at(0), 1e-300), points.first().at(0)) }
+    let (mu, xm, ym) = steepest
+    (a, mu, xm - ym / mu)
+  },
+)
+
+/// y = A e^(−(x − μ)² / (2σ²)), with `offset` + y0
+#let gaussian(offset: false) = {
+  let peak = (
+    "mul",
+    par(0),
+    ("exp", ("neg", ("div", ("pow", ("sub", var, par(1)), num(2)), ("mul", num(2), ("pow", par(2), num(2)))))),
+  )
+  expression-model(
+    "gaussian",
+    ("A", "mu", "sigma", ..if offset { ("y0",) }),
+    ($A$, $mu$, $sigma$, ..if offset { ($y_0$,) }),
+    if offset { ("add", peak, par(3)) } else { peak },
+    (xu, yu, q) => (yu, xu, xu, ..if offset { (yu,) }),
+    if offset {
+      (x, y) => $#y = A e^(-(#x - mu)^2 / (2 sigma^2)) + y_0$
+    } else {
+      (x, y) => $#y = A e^(-(#x - mu)^2 / (2 sigma^2))$
+    },
+    data => {
+      // the highest (or deepest) point above the baseline, σ from the width at half height
+      let points = sorted-points(data)
+      let base = if offset { calc.min(points.first().at(1), points.last().at(1)) } else { 0 }
+      let (top, bottom) = (calc.max(..data.y) - base, calc.min(..data.y) - base)
+      let height = if calc.abs(bottom) > calc.abs(top) { bottom } else { top }
+      let centre = points.find(((x, y)) => y - base == height).at(0)
+      let half = base + height / 2
+      let left = points.filter(q => q.at(0) <= centre)
+      let right = points.filter(q => q.at(0) >= centre)
+      let width = if left.len() > 1 and right.len() > 1 {
+        crossing(right, half) - crossing(left.rev(), half)
+      } else { 0 }
+      let span = points.last().at(0) - points.first().at(0)
+      let sigma = if width > 0 { calc.abs(width) / 2.3548 } else { span / 6 }
+      (height, centre, sigma, ..if offset { (base,) })
+    },
+    positive: ("sigma",),
+  )
+}
 
 // functions written like f(x): zero-calc's and the ones only the plugin evaluates
 #let call-functions = (
@@ -359,6 +565,7 @@
     names: names,
     labels: names.map(n => (n, if n in tree.labels { tree.labels.at(n) } else { symbol(n) })).to-dict(),
     plugin: (expr: expr, params: names.len()),
+    expr: expr,
     units: (xu, yu, p) => names.map(n => resolve-unit(units.at(n, default: none))),
     symbolic: (x, y) => equation,
     equation: none,
@@ -428,6 +635,8 @@
   x-unit,
   y-unit,
   guess: (:),
+  fix: (:),
+  bounds: (:),
   method: auto,
   float: false,
   exclude: none,
@@ -446,16 +655,164 @@
   )
   utility.assert-type(float, bool, "float", expected: "true or false")
   utility.assert-type(guess, dictionary, "guess", expected: "a dictionary of start values by parameter name, e.g. (a: 1.5)")
-  let guess = utility.by-name(guess, model.names, "guess")
+  utility.assert-type(fix, dictionary, "fix", expected: "a dictionary of fixed values by parameter name, e.g. (b: 0)")
+  utility.assert-type(bounds, dictionary, "bounds", expected: "a dictionary of ranges by parameter name, e.g. (k: (0, none))")
+  let names = model.names
+  let guess = utility.by-name(guess, names, "guess")
+  let fix = utility.by-name(fix, names, "fix")
+  let bounds = utility.by-name(bounds, names, "bounds")
   let (data, excluded) = split-excluded(read-data(x, y, xerr, yerr, x-unit, y-unit), exclude)
-  assert-enough-points(data, model.names.len(), model.model)
+  let free = names.filter(n => n not in fix)
+  assert(free.len() > 0, message: "zero-fit: every parameter is fixed, there is nothing to fit.")
+  assert-enough-points(data, free.len(), model.model)
+
+  // start values: the user's, else those of the model (none: the plugin's own for its presets)
+  let start = model.at("start", default: none)
+  let start = if start != none { start(data) } else { names.map(_ => none) }
+  let start = names.zip(start).map(((n, v)) => if n in guess { read-value(guess.at(n)).float } else { v })
+  let finish(solution, free-count, fixed, ranges) = {
+    // parameters whose sign does not matter, like σ in σ², are reported positive
+    for name in model.at("positive", default: ()) {
+      let j = names.position(n => n == name)
+      if solution.params.at(j) < 0 {
+        solution.params.at(j) *= -1
+        if solution.covariance != none {
+          for k in range(names.len()) {
+            if k != j {
+              solution.covariance.at(j).at(k) *= -1
+              solution.covariance.at(k).at(j) *= -1
+            }
+          }
+        }
+      }
+    }
+    regression-result(
+      model,
+      data,
+      solution,
+      float: float,
+      excluded: excluded,
+      free: free-count,
+      fixed: fixed,
+      bounds: ranges,
+    )
+  }
+  if fix.len() == 0 and bounds.len() == 0 {
+    let solution = fit(
+      model,
+      data,
+      guess: start,
+      method: method,
+      max-iterations: max-iterations,
+      tolerance: tolerance,
+    )
+    return finish(solution, none, (), (:))
+  }
+
+  // --- fixed parameters and bounds: fit the free parameters of the model's expression ---------------
+  assert(
+    method == auto or method in base-methods,
+    message: "zero-fit: `fix` and `bounds` work with the methods "
+      + base-methods.map(repr).join(", ")
+      + ", not "
+      + repr(method),
+  )
+  // presets of the plugin start from their own fit without constraints
+  let start = if start.all(v => v != none) { start } else {
+    let open = fit(model, data, guess: start, method: method, max-iterations: max-iterations, tolerance: tolerance)
+    open.params
+  }
+  let fixed-values = names.zip(start).map(((n, v)) => if n in fix { read-value(fix.at(n)).float } else { v })
+  let units = (model.units)(data.x-unit, data.y-unit, fixed-values)
+  let in-unit(value, name) = {
+    let unit = units.at(names.position(n => n == name))
+    utility.to-unit(read-value(value), unit).float
+  }
+  let fixed = (:)
+  for (name, value) in fix { fixed.insert(name, in-unit(value, name)) }
+  let ranges = (:)
+  for (name, range) in bounds {
+    assert(
+      name not in fix,
+      message: "zero-fit: `" + name + "` is fixed, it can't have bounds too.",
+    )
+    assert(
+      type(range) == array and range.len() == 2 and range != (none, none),
+      message: "zero-fit: the bounds of `"
+        + name
+        + "` must be a pair like (0, 10), (0, none) or (none, 10), got "
+        + repr(range),
+    )
+    let (lo, hi) = range.map(v => if v != none { in-unit(v, name) })
+    assert(
+      lo == none or hi == none or lo < hi,
+      message: "zero-fit: the lower bound of `" + name + "` must be below the upper one, got " + repr(range),
+    )
+    ranges.insert(name, (lo, hi))
+  }
+
+  // a bounded parameter is a transform of a free one (as in MINUIT and lmfit):
+  //   two-sided  p = lo + (hi − lo)(sin q + 1) / 2
+  //   lower      p = lo − 1 + √(q² + 1)
+  //   upper      p = hi + 1 − √(q² + 1)
+  let root(q) = ("sqrt", ("add", ("mul", q, q), num(1)))
+  let transform(q, (lo, hi)) = if lo != none and hi != none {
+    ("add", num(lo), ("mul", num((hi - lo) / 2), ("add", ("sin", q), num(1))))
+  } else if lo != none { ("add", num(lo - 1), root(q)) } else { ("sub", num(hi + 1), root(q)) }
+  let value-of(q, (lo, hi)) = if lo != none and hi != none { lo + (hi - lo) * (calc.sin(q) + 1) / 2 } else if (
+    lo != none
+  ) { lo - 1 + calc.sqrt(q * q + 1) } else { hi + 1 - calc.sqrt(q * q + 1) }
+  let slope-of(q, (lo, hi)) = if lo != none and hi != none { (hi - lo) / 2 * calc.cos(q) } else if lo != none {
+    q / calc.sqrt(q * q + 1)
+  } else { -q / calc.sqrt(q * q + 1) }
+  let inverse(value, (lo, hi)) = {
+    // start strictly inside the bounds: at a bound the transform is flat
+    if lo != none and hi != none {
+      let u = calc.clamp(2 * (value - lo) / (hi - lo) - 1, -0.98, 0.98)
+      calc.asin(u).rad()
+    } else {
+      let edge = if lo != none { lo } else { hi }
+      let room = calc.max(if lo != none { value - lo } else { hi - value }, 0.01 * calc.max(calc.abs(edge), calc.abs(value), 1e-9))
+      calc.sqrt(calc.pow(room + 1, 2) - 1)
+    }
+  }
+  let substitute(node, slots) = {
+    if node.first() == "p" { return slots.at(node.at(1)) }
+    if node.first() in ("num", "x") { return node }
+    (node.first(), ..node.slice(1).map(child => substitute(child, slots)))
+  }
+  let slots = names.map(n => {
+    if n in fixed { return num(fixed.at(n)) }
+    let q = par(free.position(f => f == n))
+    if n in ranges { transform(q, ranges.at(n)) } else { q }
+  })
+  let constrained = model + (plugin: (expr: substitute(model.expr, slots), params: free.len()))
+  let q-start = free.map(n => {
+    let value = start.at(names.position(m => m == n))
+    if n in ranges { inverse(value, ranges.at(n)) } else { value }
+  })
   let solution = fit(
-    model,
+    constrained,
     data,
-    guess: model.names.map(n => if n in guess { read-value(guess.at(n)).float }),
+    guess: q-start,
     method: method,
     max-iterations: max-iterations,
     tolerance: tolerance,
   )
-  regression-result(model, data, solution, float: float, excluded: excluded)
+
+  // back to all parameters: fixed ones exact, the covariance through dp/dq
+  let q = solution.params
+  let slope = free.enumerate().map(((k, n)) => if n in ranges { slope-of(q.at(k), ranges.at(n)) } else { 1 })
+  let params = names.map(n => {
+    if n in fixed { return fixed.at(n) }
+    let k = free.position(f => f == n)
+    if n in ranges { value-of(q.at(k), ranges.at(n)) } else { q.at(k) }
+  })
+  let covariance = if solution.covariance == none { none } else {
+    names.map(a => names.map(b => {
+      let (i, j) = (free.position(f => f == a), free.position(f => f == b))
+      if i == none or j == none { 0.0 } else { slope.at(i) * slope.at(j) * solution.covariance.at(i).at(j) }
+    }))
+  }
+  finish(solution + (params: params, covariance: covariance), free.len(), fixed.keys(), ranges)
 }

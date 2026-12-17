@@ -35,6 +35,10 @@
   y-unit: none,
   /// Start values by parameter name, e.g. `(a: 2)`. The built-in models already start from their exact or linearised solution, so this only changes where the fit starts. -> dictionary
   guess: (:),
+  /// Parameters held at a value instead of fitted, by name, e.g. `(b: 0)` for a line through the origin. Values may be quantities. Fixed parameters have no uncertainty and don't count towards the degrees of freedom. -> dictionary
+  fix: (:),
+  /// Ranges the fitted parameters must stay in, by name: `(k: (0, none))` for $k >= 0$, `(n: (1, 4))`, `(a: (none, 10))`. Values may be quantities. Inside, the fit is the same as without bounds; a parameter that ends up at a bound has no meaningful uncertainty. -> dictionary
+  bounds: (:),
   /// `auto` picks from the uncertainties: ordinary least squares without, weighted least squares with `yerr`, effective variance with `xerr`. `"ordinary"` ignores all uncertainties, `"weighted"` ignores those in `x`, `"effective-variance"` needs uncertainties in `x`. -> auto | str
   method: auto,
   /// Points to leave out of the fit, e.g. where a curve levels off. They are kept in `reg.fit.excluded` and drawn lighter by `zfit.display.plot`. An x value (`5`, `zi.s(5)`), a range `(from: 40)`, `(to: 10)` or `(from: 40, to: 60)` (inclusive), a function of x like `x => x > 40` (x as a float in the unit of the regression), or an array of these. -> none | int | float | str | content | dictionary | function | array
@@ -52,6 +56,8 @@
     x-unit,
     y-unit,
     guess: guess,
+    fix: fix,
+    bounds: bounds,
     method: method,
     float: float,
     exclude: exclude,
@@ -92,6 +98,10 @@
   y-unit: none,
   /// Start values by parameter name, e.g. `(a: 2)`. The built-in models already start from their exact or linearised solution, so this only changes where the fit starts. -> dictionary
   guess: (:),
+  /// Parameters held at a value instead of fitted, by name, e.g. `(b: 0)` for a line through the origin. Values may be quantities. Fixed parameters have no uncertainty and don't count towards the degrees of freedom. -> dictionary
+  fix: (:),
+  /// Ranges the fitted parameters must stay in, by name: `(k: (0, none))` for $k >= 0$, `(n: (1, 4))`, `(a: (none, 10))`. Values may be quantities. Inside, the fit is the same as without bounds; a parameter that ends up at a bound has no meaningful uncertainty. -> dictionary
+  bounds: (:),
   /// `auto` picks from the uncertainties: ordinary least squares without, weighted least squares with `yerr`, effective variance with `xerr`. `"ordinary"` ignores all uncertainties, `"weighted"` ignores those in `x`, `"effective-variance"` needs uncertainties in `x`. -> auto | str
   method: auto,
   /// Points to leave out of the fit, e.g. where a curve levels off. They are kept in `reg.fit.excluded` and drawn lighter by `zfit.display.plot`. An x value (`5`, `zi.s(5)`), a range `(from: 40)`, `(to: 10)` or `(from: 40, to: 60)` (inclusive), a function of x like `x => x > 40` (x as a float in the unit of the regression), or an array of these. -> none | int | float | str | content | dictionary | function | array
@@ -109,6 +119,8 @@
     x-unit,
     y-unit,
     guess: guess,
+    fix: fix,
+    bounds: bounds,
     method: method,
     float: float,
     exclude: exclude,
@@ -151,6 +163,10 @@
   y-unit: none,
   /// Start values by parameter name, e.g. `(a: 2)`. The built-in models already start from their exact or linearised solution, so this only changes where the fit starts. -> dictionary
   guess: (:),
+  /// Parameters held at a value instead of fitted, by name, e.g. `(b: 0)` for a line through the origin. Values may be quantities. Fixed parameters have no uncertainty and don't count towards the degrees of freedom. -> dictionary
+  fix: (:),
+  /// Ranges the fitted parameters must stay in, by name: `(k: (0, none))` for $k >= 0$, `(n: (1, 4))`, `(a: (none, 10))`. Values may be quantities. Inside, the fit is the same as without bounds; a parameter that ends up at a bound has no meaningful uncertainty. -> dictionary
+  bounds: (:),
   /// `auto` picks from the uncertainties: ordinary least squares without, weighted least squares with `yerr`, effective variance with `xerr`. `"ordinary"` ignores all uncertainties, `"weighted"` ignores those in `x`, `"effective-variance"` needs uncertainties in `x`. -> auto | str
   method: auto,
   /// Points to leave out of the fit, e.g. where a curve levels off. They are kept in `reg.fit.excluded` and drawn lighter by `zfit.display.plot`. An x value (`5`, `zi.s(5)`), a range `(from: 40)`, `(to: 10)` or `(from: 40, to: 60)` (inclusive), a function of x like `x => x > 40` (x as a float in the unit of the regression), or an array of these. -> none | int | float | str | content | dictionary | function | array
@@ -168,6 +184,8 @@
     x-unit,
     y-unit,
     guess: guess,
+    fix: fix,
+    bounds: bounds,
     method: method,
     float: float,
     exclude: exclude,
@@ -209,6 +227,10 @@
   y-unit: none,
   /// Start values by parameter name, e.g. `(a: 2)`. The built-in models already start from their exact or linearised solution, so this only changes where the fit starts. -> dictionary
   guess: (:),
+  /// Parameters held at a value instead of fitted, by name, e.g. `(b: 0)` for a line through the origin. Values may be quantities. Fixed parameters have no uncertainty and don't count towards the degrees of freedom. -> dictionary
+  fix: (:),
+  /// Ranges the fitted parameters must stay in, by name: `(k: (0, none))` for $k >= 0$, `(n: (1, 4))`, `(a: (none, 10))`. Values may be quantities. Inside, the fit is the same as without bounds; a parameter that ends up at a bound has no meaningful uncertainty. -> dictionary
+  bounds: (:),
   /// `auto` picks from the uncertainties: ordinary least squares without, weighted least squares with `yerr`, effective variance with `xerr`. `"ordinary"` ignores all uncertainties, `"weighted"` ignores those in `x`, `"effective-variance"` needs uncertainties in `x`. `"log-linear"` fits $ln|y| = ln|a| + b x$ as a straight line, with the uncertainties propagated to first order. -> auto | str
   method: auto,
   /// Points to leave out of the fit, e.g. where a curve levels off. They are kept in `reg.fit.excluded` and drawn lighter by `zfit.display.plot`. An x value (`5`, `zi.s(5)`), a range `(from: 40)`, `(to: 10)` or `(from: 40, to: 60)` (inclusive), a function of x like `x => x > 40` (x as a float in the unit of the regression), or an array of these. -> none | int | float | str | content | dictionary | function | array
@@ -226,6 +248,8 @@
     x-unit,
     y-unit,
     guess: guess,
+    fix: fix,
+    bounds: bounds,
     method: method,
     float: float,
     exclude: exclude,
@@ -264,6 +288,10 @@
   y-unit: none,
   /// Start values by parameter name, e.g. `(a: 2)`. The built-in models already start from their exact or linearised solution, so this only changes where the fit starts. -> dictionary
   guess: (:),
+  /// Parameters held at a value instead of fitted, by name, e.g. `(b: 0)` for a line through the origin. Values may be quantities. Fixed parameters have no uncertainty and don't count towards the degrees of freedom. -> dictionary
+  fix: (:),
+  /// Ranges the fitted parameters must stay in, by name: `(k: (0, none))` for $k >= 0$, `(n: (1, 4))`, `(a: (none, 10))`. Values may be quantities. Inside, the fit is the same as without bounds; a parameter that ends up at a bound has no meaningful uncertainty. -> dictionary
+  bounds: (:),
   /// `auto` picks from the uncertainties: ordinary least squares without, weighted least squares with `yerr`, effective variance with `xerr`. `"ordinary"` ignores all uncertainties, `"weighted"` ignores those in `x`, `"effective-variance"` needs uncertainties in `x`. -> auto | str
   method: auto,
   /// Points to leave out of the fit, e.g. where a curve levels off. They are kept in `reg.fit.excluded` and drawn lighter by `zfit.display.plot`. An x value (`5`, `zi.s(5)`), a range `(from: 40)`, `(to: 10)` or `(from: 40, to: 60)` (inclusive), a function of x like `x => x > 40` (x as a float in the unit of the regression), or an array of these. -> none | int | float | str | content | dictionary | function | array
@@ -281,6 +309,8 @@
     x-unit,
     y-unit,
     guess: guess,
+    fix: fix,
+    bounds: bounds,
     method: method,
     float: float,
     exclude: exclude,
@@ -319,6 +349,10 @@
   y-unit: none,
   /// Start values by parameter name, e.g. `(a: 2)`. The built-in models already start from their exact or linearised solution, so this only changes where the fit starts. -> dictionary
   guess: (:),
+  /// Parameters held at a value instead of fitted, by name, e.g. `(b: 0)` for a line through the origin. Values may be quantities. Fixed parameters have no uncertainty and don't count towards the degrees of freedom. -> dictionary
+  fix: (:),
+  /// Ranges the fitted parameters must stay in, by name: `(k: (0, none))` for $k >= 0$, `(n: (1, 4))`, `(a: (none, 10))`. Values may be quantities. Inside, the fit is the same as without bounds; a parameter that ends up at a bound has no meaningful uncertainty. -> dictionary
+  bounds: (:),
   /// `auto` picks from the uncertainties: ordinary least squares without, weighted least squares with `yerr`, effective variance with `xerr`. `"ordinary"` ignores all uncertainties, `"weighted"` ignores those in `x`, `"effective-variance"` needs uncertainties in `x`. `"log-log"` fits $ln|y| = ln|a| + b ln(x)$ as a straight line, with the uncertainties propagated to first order. -> auto | str
   method: auto,
   /// Points to leave out of the fit, e.g. where a curve levels off. They are kept in `reg.fit.excluded` and drawn lighter by `zfit.display.plot`. An x value (`5`, `zi.s(5)`), a range `(from: 40)`, `(to: 10)` or `(from: 40, to: 60)` (inclusive), a function of x like `x => x > 40` (x as a float in the unit of the regression), or an array of these. -> none | int | float | str | content | dictionary | function | array
@@ -336,6 +370,326 @@
     x-unit,
     y-unit,
     guess: guess,
+    fix: fix,
+    bounds: bounds,
+    method: method,
+    float: float,
+    exclude: exclude,
+  )
+}
+
+/// Fit the Michaelis–Menten equation $v = (V_"max" S) / (K_M + S)$ of enzyme kinetics, also Monod growth and Langmuir adsorption.
+///
+/// The start values come from the Hanes–Woolf plot, so no guess is needed. $V_"max"$ gets the unit of $v$, $K_M$ the unit of $S$.
+///
+/// Returns a dictionary with every parameter as a zero-calc quantity (`reg.V-max`, `reg.K-M`), `r-squared`, `chi-squared` and `reduced-chi-squared` (weighted fits), `dof`, `method` and `fit` (plain floats, used by `zfit.map` and `zfit.display`).
+///
+/// ```example
+/// #let mm = zfit.regression.michaelis-menten(
+///   (0.5, 1, 2, 4, 8, 16),
+///   (2.00, 3.42, 4.91, 6.80, 7.96, 8.84),
+///   yerr: 0.15,
+///   x-unit: "mmol L^-1",
+///   y-unit: "µmol min^-1",
+/// )
+/// #zfit.display.equation(mm)
+///
+/// #lq.diagram(width: 9cm, height: 5cm, ..zfit.display.plot(mm, label: none))
+/// ```
+///
+/// -> dictionary
+#let michaelis-menten(
+  /// The independent values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2+-0.1"`. Quantities in different units are converted to the unit of the first one. -> array
+  x,
+  /// The dependent values, the same kinds as `x`. -> array
+  y,
+  /// Uncertainties of `x`: an array, or one value for all points. `none` takes them from the values if they carry one, `0` ignores them. -> none | int | float | array
+  xerr: none,
+  /// Uncertainties of `y`: an array, or one value for all points. `none` takes them from the values if they carry one, `0` ignores them. -> none | int | float | array
+  yerr: none,
+  /// The unit of `x`: given to plain numbers, and quantities are converted to it before fitting. E.g. `zi.s`, `zi.declare("mol L^-1")` or `"mol L^-1"`. -> none | str | function | content
+  x-unit: none,
+  /// The unit of `y`, like `x-unit`. -> none | str | function | content
+  y-unit: none,
+  /// Start values by parameter name, e.g. `(K-M: 2)`. The model already starts from values estimated from the shape of the data, so this is only needed for unusual data. -> dictionary
+  guess: (:),
+  /// Parameters held at a value instead of fitted, by name, e.g. `(b: 0)` for a line through the origin. Values may be quantities. Fixed parameters have no uncertainty and don't count towards the degrees of freedom. -> dictionary
+  fix: (:),
+  /// Ranges the fitted parameters must stay in, by name: `(k: (0, none))` for $k >= 0$, `(n: (1, 4))`, `(a: (none, 10))`. Values may be quantities. Inside, the fit is the same as without bounds; a parameter that ends up at a bound has no meaningful uncertainty. -> dictionary
+  bounds: (:),
+  /// `auto` picks from the uncertainties: ordinary least squares without, weighted least squares with `yerr`, effective variance with `xerr`. `"ordinary"` ignores all uncertainties, `"weighted"` ignores those in `x`, `"effective-variance"` needs uncertainties in `x`. -> auto | str
+  method: auto,
+  /// Points to leave out of the fit, e.g. where a curve levels off. They are kept in `reg.fit.excluded` and drawn lighter by `zfit.display.plot`. An x value (`5`, `zi.s(5)`), a range `(from: 40)`, `(to: 10)` or `(from: 40, to: 60)` (inclusive), a function of x like `x => x > 40` (x as a float in the unit of the regression), or an array of these. -> none | int | float | str | content | dictionary | function | array
+  exclude: none,
+  /// `true` returns plain floats instead of zero-calc quantities: the parameters (`reg.a`), their uncertainties in `reg.uncertainties` and the statistics. -> bool
+  float: false,
+) = {
+  import "models.typ"
+  models.regress(
+    models.michaelis-menten,
+    x,
+    y,
+    xerr,
+    yerr,
+    x-unit,
+    y-unit,
+    guess: guess,
+    fix: fix,
+    bounds: bounds,
+    method: method,
+    float: float,
+    exclude: exclude,
+  )
+}
+
+/// Fit a four-parameter dose–response curve (4PL, the Hill equation of pharmacology): $y = "Bottom" + ("Top" - "Bottom") / (1 + ("EC"_50 / x)^(n_H))$.
+///
+/// For agonists (rising curves) and inhibitors (falling curves, then $"EC"_50$ is the $"IC"_50$): Bottom is the response at low doses, Top at high doses. With `log-dose: true`, `x` are $log_10$ doses, as in GraphPad Prism's "log(agonist) vs. response", and the parameter is `log-ec50`. The start values come from the plateaus and the half-way point of the data. Doses of 0 can't be used in the linear form; leave them out, e.g. with `exclude: 0`.
+///
+/// Returns a dictionary with every parameter as a zero-calc quantity (`reg.bottom`, `reg.top`, `reg.ec50`, `reg.hill`), `r-squared`, `chi-squared` and `reduced-chi-squared` (weighted fits), `dof`, `method` and `fit` (plain floats, used by `zfit.map` and `zfit.display`).
+///
+/// ```example
+/// #let dr = zfit.regression.dose-response(
+///   (0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100),
+///   (6.1, 7.6, 13.2, 26.1, 51.1, 72.5, 87.8, 90.3, 93.4),
+///   x-unit: "µmol L^-1",
+///   y-unit: "%",
+/// )
+/// #zfit.display.table(dr)
+///
+/// #lq.diagram(width: 9cm, height: 5cm, xscale: "log", ..zfit.display.plot(dr, label: none))
+/// ```
+///
+/// -> dictionary
+#let dose-response(
+  /// The independent values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2+-0.1"`. Quantities in different units are converted to the unit of the first one. -> array
+  x,
+  /// The dependent values, the same kinds as `x`. -> array
+  y,
+  /// Whether `x` are $log_10$ doses. The midpoint is then fitted as `log-ec50`. -> bool
+  log-dose: false,
+  /// Uncertainties of `x`: an array, or one value for all points. `none` takes them from the values if they carry one, `0` ignores them. -> none | int | float | array
+  xerr: none,
+  /// Uncertainties of `y`: an array, or one value for all points. `none` takes them from the values if they carry one, `0` ignores them. -> none | int | float | array
+  yerr: none,
+  /// The unit of `x`: given to plain numbers, and quantities are converted to it before fitting. E.g. `zi.s`, `zi.declare("mol L^-1")` or `"mol L^-1"`. -> none | str | function | content
+  x-unit: none,
+  /// The unit of `y`, like `x-unit`. -> none | str | function | content
+  y-unit: none,
+  /// Start values by parameter name, e.g. `(ec50: 1)`. The model already starts from values estimated from the shape of the data, so this is only needed for unusual data. -> dictionary
+  guess: (:),
+  /// Parameters held at a value instead of fitted, by name, e.g. `(b: 0)` for a line through the origin. Values may be quantities. Fixed parameters have no uncertainty and don't count towards the degrees of freedom. -> dictionary
+  fix: (:),
+  /// Ranges the fitted parameters must stay in, by name: `(k: (0, none))` for $k >= 0$, `(n: (1, 4))`, `(a: (none, 10))`. Values may be quantities. Inside, the fit is the same as without bounds; a parameter that ends up at a bound has no meaningful uncertainty. -> dictionary
+  bounds: (:),
+  /// `auto` picks from the uncertainties: ordinary least squares without, weighted least squares with `yerr`, effective variance with `xerr`. `"ordinary"` ignores all uncertainties, `"weighted"` ignores those in `x`, `"effective-variance"` needs uncertainties in `x`. -> auto | str
+  method: auto,
+  /// Points to leave out of the fit, e.g. where a curve levels off. They are kept in `reg.fit.excluded` and drawn lighter by `zfit.display.plot`. An x value (`5`, `zi.s(5)`), a range `(from: 40)`, `(to: 10)` or `(from: 40, to: 60)` (inclusive), a function of x like `x => x > 40` (x as a float in the unit of the regression), or an array of these. -> none | int | float | str | content | dictionary | function | array
+  exclude: none,
+  /// `true` returns plain floats instead of zero-calc quantities: the parameters (`reg.a`), their uncertainties in `reg.uncertainties` and the statistics. -> bool
+  float: false,
+) = {
+  import "models.typ"
+  models.regress(
+    models.dose-response(log-dose: log-dose),
+    x,
+    y,
+    xerr,
+    yerr,
+    x-unit,
+    y-unit,
+    guess: guess,
+    fix: fix,
+    bounds: bounds,
+    method: method,
+    float: float,
+    exclude: exclude,
+  )
+}
+
+/// Fit a logistic curve $y = K / (1 + e^(-r (x - x_0)))$, e.g. population or bacterial growth with a carrying capacity $K$, growth rate $r$ and inflection point $x_0$.
+///
+/// The start values come from the logit transformation of the data. A falling curve gets a negative $r$.
+///
+/// Returns a dictionary with every parameter as a zero-calc quantity (`reg.K`, `reg.r`, `reg.x0`), `r-squared`, `chi-squared` and `reduced-chi-squared` (weighted fits), `dof`, `method` and `fit` (plain floats, used by `zfit.map` and `zfit.display`).
+///
+/// ```example
+/// #let growth = zfit.regression.logistic(
+///   (0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20),
+///   (0.008, 0.021, 0.054, 0.136, 0.320, 0.597, 0.869, 1.059, 1.097, 1.176, 1.201),
+///   x-unit: "h",
+/// )
+/// #zfit.display.equation(growth)
+///
+/// #lq.diagram(width: 9cm, height: 5cm, ..zfit.display.plot(growth, label: none))
+/// ```
+///
+/// -> dictionary
+#let logistic(
+  /// The independent values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2+-0.1"`. Quantities in different units are converted to the unit of the first one. -> array
+  x,
+  /// The dependent values, the same kinds as `x`. -> array
+  y,
+  /// Uncertainties of `x`: an array, or one value for all points. `none` takes them from the values if they carry one, `0` ignores them. -> none | int | float | array
+  xerr: none,
+  /// Uncertainties of `y`: an array, or one value for all points. `none` takes them from the values if they carry one, `0` ignores them. -> none | int | float | array
+  yerr: none,
+  /// The unit of `x`: given to plain numbers, and quantities are converted to it before fitting. E.g. `zi.s`, `zi.declare("mol L^-1")` or `"mol L^-1"`. -> none | str | function | content
+  x-unit: none,
+  /// The unit of `y`, like `x-unit`. -> none | str | function | content
+  y-unit: none,
+  /// Start values by parameter name, e.g. `(r: 0.5)`. The model already starts from values estimated from the shape of the data, so this is only needed for unusual data. -> dictionary
+  guess: (:),
+  /// Parameters held at a value instead of fitted, by name, e.g. `(b: 0)` for a line through the origin. Values may be quantities. Fixed parameters have no uncertainty and don't count towards the degrees of freedom. -> dictionary
+  fix: (:),
+  /// Ranges the fitted parameters must stay in, by name: `(k: (0, none))` for $k >= 0$, `(n: (1, 4))`, `(a: (none, 10))`. Values may be quantities. Inside, the fit is the same as without bounds; a parameter that ends up at a bound has no meaningful uncertainty. -> dictionary
+  bounds: (:),
+  /// `auto` picks from the uncertainties: ordinary least squares without, weighted least squares with `yerr`, effective variance with `xerr`. `"ordinary"` ignores all uncertainties, `"weighted"` ignores those in `x`, `"effective-variance"` needs uncertainties in `x`. -> auto | str
+  method: auto,
+  /// Points to leave out of the fit, e.g. where a curve levels off. They are kept in `reg.fit.excluded` and drawn lighter by `zfit.display.plot`. An x value (`5`, `zi.s(5)`), a range `(from: 40)`, `(to: 10)` or `(from: 40, to: 60)` (inclusive), a function of x like `x => x > 40` (x as a float in the unit of the regression), or an array of these. -> none | int | float | str | content | dictionary | function | array
+  exclude: none,
+  /// `true` returns plain floats instead of zero-calc quantities: the parameters (`reg.a`), their uncertainties in `reg.uncertainties` and the statistics. -> bool
+  float: false,
+) = {
+  import "models.typ"
+  models.regress(
+    models.logistic,
+    x,
+    y,
+    xerr,
+    yerr,
+    x-unit,
+    y-unit,
+    guess: guess,
+    fix: fix,
+    bounds: bounds,
+    method: method,
+    float: float,
+    exclude: exclude,
+  )
+}
+
+/// Fit the modified Gompertz growth curve (Zwietering et al., 1990) $y = A exp(-exp((mu_m e) / A (lambda - x) + 1))$, the standard model for microbial growth curves of $y = ln(N / N_0)$: the asymptote $A$, the maximum specific growth rate $mu_m$ and the lag time $lambda$.
+///
+/// The start values come from the steepest rise of the data.
+///
+/// Returns a dictionary with every parameter as a zero-calc quantity (`reg.A`, `reg.mu`, `reg.lambda`), `r-squared`, `chi-squared` and `reduced-chi-squared` (weighted fits), `dof`, `method` and `fit` (plain floats, used by `zfit.map` and `zfit.display`).
+///
+/// ```example
+/// #let growth = zfit.regression.gompertz(
+///   (0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24),
+///   (0.00, 0.12, 0.90, 2.30, 3.81, 4.63, 5.25, 5.83, 5.60, 6.02, 6.00, 5.95, 6.05),
+///   x-unit: "h",
+/// )
+/// #zfit.display.table(growth)
+///
+/// #lq.diagram(width: 9cm, height: 5cm, ..zfit.display.plot(growth, label: none))
+/// ```
+///
+/// -> dictionary
+#let gompertz(
+  /// The independent values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2+-0.1"`. Quantities in different units are converted to the unit of the first one. -> array
+  x,
+  /// The dependent values, the same kinds as `x`. -> array
+  y,
+  /// Uncertainties of `x`: an array, or one value for all points. `none` takes them from the values if they carry one, `0` ignores them. -> none | int | float | array
+  xerr: none,
+  /// Uncertainties of `y`: an array, or one value for all points. `none` takes them from the values if they carry one, `0` ignores them. -> none | int | float | array
+  yerr: none,
+  /// The unit of `x`: given to plain numbers, and quantities are converted to it before fitting. E.g. `zi.s`, `zi.declare("mol L^-1")` or `"mol L^-1"`. -> none | str | function | content
+  x-unit: none,
+  /// The unit of `y`, like `x-unit`. -> none | str | function | content
+  y-unit: none,
+  /// Start values by parameter name, e.g. `(lambda: 3)`. The model already starts from values estimated from the shape of the data, so this is only needed for unusual data. -> dictionary
+  guess: (:),
+  /// Parameters held at a value instead of fitted, by name, e.g. `(b: 0)` for a line through the origin. Values may be quantities. Fixed parameters have no uncertainty and don't count towards the degrees of freedom. -> dictionary
+  fix: (:),
+  /// Ranges the fitted parameters must stay in, by name: `(k: (0, none))` for $k >= 0$, `(n: (1, 4))`, `(a: (none, 10))`. Values may be quantities. Inside, the fit is the same as without bounds; a parameter that ends up at a bound has no meaningful uncertainty. -> dictionary
+  bounds: (:),
+  /// `auto` picks from the uncertainties: ordinary least squares without, weighted least squares with `yerr`, effective variance with `xerr`. `"ordinary"` ignores all uncertainties, `"weighted"` ignores those in `x`, `"effective-variance"` needs uncertainties in `x`. -> auto | str
+  method: auto,
+  /// Points to leave out of the fit, e.g. where a curve levels off. They are kept in `reg.fit.excluded` and drawn lighter by `zfit.display.plot`. An x value (`5`, `zi.s(5)`), a range `(from: 40)`, `(to: 10)` or `(from: 40, to: 60)` (inclusive), a function of x like `x => x > 40` (x as a float in the unit of the regression), or an array of these. -> none | int | float | str | content | dictionary | function | array
+  exclude: none,
+  /// `true` returns plain floats instead of zero-calc quantities: the parameters (`reg.a`), their uncertainties in `reg.uncertainties` and the statistics. -> bool
+  float: false,
+) = {
+  import "models.typ"
+  models.regress(
+    models.gompertz,
+    x,
+    y,
+    xerr,
+    yerr,
+    x-unit,
+    y-unit,
+    guess: guess,
+    fix: fix,
+    bounds: bounds,
+    method: method,
+    float: float,
+    exclude: exclude,
+  )
+}
+
+/// Fit a Gaussian peak $y = A e^(-(x - mu)^2 / (2 sigma^2))$, with `offset: true` plus a baseline $y_0$, e.g. a spectral or chromatographic peak.
+///
+/// The start values come from the highest (or, for a dip, the lowest) point and the width at half height. The full width at half maximum is $2 sqrt(2 ln 2) sigma approx 2.355 sigma$, e.g. `zfit.derive(reg, p => zcalc.mul(2.3548, p.sigma))`.
+///
+/// Returns a dictionary with every parameter as a zero-calc quantity (`reg.A`, `reg.mu`, `reg.sigma`, `reg.y0`), `r-squared`, `chi-squared` and `reduced-chi-squared` (weighted fits), `dof`, `method` and `fit` (plain floats, used by `zfit.map` and `zfit.display`).
+///
+/// ```example
+/// #let peak = zfit.regression.gaussian(
+///   (440, 448, 456, 464, 472, 480, 488, 496, 504, 512, 520, 528, 536, 544, 552, 560),
+///   (0.060, 0.079, 0.121, 0.206, 0.346, 0.525, 0.718, 0.821, 0.852, 0.691, 0.524, 0.344, 0.200, 0.126, 0.074, 0.059),
+///   x-unit: "nm",
+///   offset: true,
+/// )
+/// #zfit.display.equation(peak)
+///
+/// #lq.diagram(width: 9cm, height: 5cm, ..zfit.display.plot(peak, label: none))
+/// ```
+///
+/// -> dictionary
+#let gaussian(
+  /// The independent values: an array of floats, zero numbers or quantities, zero-calc results or strings like `"1.2+-0.1"`. Quantities in different units are converted to the unit of the first one. -> array
+  x,
+  /// The dependent values, the same kinds as `x`. -> array
+  y,
+  /// Whether to fit a constant baseline $y_0$ too. -> bool
+  offset: false,
+  /// Uncertainties of `x`: an array, or one value for all points. `none` takes them from the values if they carry one, `0` ignores them. -> none | int | float | array
+  xerr: none,
+  /// Uncertainties of `y`: an array, or one value for all points. `none` takes them from the values if they carry one, `0` ignores them. -> none | int | float | array
+  yerr: none,
+  /// The unit of `x`: given to plain numbers, and quantities are converted to it before fitting. E.g. `zi.s`, `zi.declare("mol L^-1")` or `"mol L^-1"`. -> none | str | function | content
+  x-unit: none,
+  /// The unit of `y`, like `x-unit`. -> none | str | function | content
+  y-unit: none,
+  /// Start values by parameter name, e.g. `(mu: 500)`. The model already starts from values estimated from the shape of the data, so this is only needed for unusual data. -> dictionary
+  guess: (:),
+  /// Parameters held at a value instead of fitted, by name, e.g. `(b: 0)` for a line through the origin. Values may be quantities. Fixed parameters have no uncertainty and don't count towards the degrees of freedom. -> dictionary
+  fix: (:),
+  /// Ranges the fitted parameters must stay in, by name: `(k: (0, none))` for $k >= 0$, `(n: (1, 4))`, `(a: (none, 10))`. Values may be quantities. Inside, the fit is the same as without bounds; a parameter that ends up at a bound has no meaningful uncertainty. -> dictionary
+  bounds: (:),
+  /// `auto` picks from the uncertainties: ordinary least squares without, weighted least squares with `yerr`, effective variance with `xerr`. `"ordinary"` ignores all uncertainties, `"weighted"` ignores those in `x`, `"effective-variance"` needs uncertainties in `x`. -> auto | str
+  method: auto,
+  /// Points to leave out of the fit, e.g. where a curve levels off. They are kept in `reg.fit.excluded` and drawn lighter by `zfit.display.plot`. An x value (`5`, `zi.s(5)`), a range `(from: 40)`, `(to: 10)` or `(from: 40, to: 60)` (inclusive), a function of x like `x => x > 40` (x as a float in the unit of the regression), or an array of these. -> none | int | float | str | content | dictionary | function | array
+  exclude: none,
+  /// `true` returns plain floats instead of zero-calc quantities: the parameters (`reg.a`), their uncertainties in `reg.uncertainties` and the statistics. -> bool
+  float: false,
+) = {
+  import "models.typ"
+  models.regress(
+    models.gaussian(offset: offset),
+    x,
+    y,
+    xerr,
+    yerr,
+    x-unit,
+    y-unit,
+    guess: guess,
+    fix: fix,
+    bounds: bounds,
     method: method,
     float: float,
     exclude: exclude,
@@ -382,6 +736,10 @@
   guess: (:),
   /// Units of the parameters by name, e.g. `(V: "µmol min^-1")`. Parameters without one have no unit. -> dictionary
   units: (:),
+  /// Parameters held at a value instead of fitted, by name, e.g. `(b: 0)` for a line through the origin. Values may be quantities. Fixed parameters have no uncertainty and don't count towards the degrees of freedom. -> dictionary
+  fix: (:),
+  /// Ranges the fitted parameters must stay in, by name: `(k: (0, none))` for $k >= 0$, `(n: (1, 4))`, `(a: (none, 10))`. Values may be quantities. Inside, the fit is the same as without bounds; a parameter that ends up at a bound has no meaningful uncertainty. -> dictionary
+  bounds: (:),
   /// `auto` picks from the uncertainties: ordinary least squares without, weighted least squares with `yerr`, effective variance with `xerr`. `"ordinary"` ignores all uncertainties, `"weighted"` ignores those in `x`, `"effective-variance"` needs uncertainties in `x`. -> auto | str
   method: auto,
   /// Points to leave out of the fit, e.g. where a curve levels off. They are kept in `reg.fit.excluded` and drawn lighter by `zfit.display.plot`. An x value (`5`, `zi.s(5)`), a range `(from: 40)`, `(to: 10)` or `(from: 40, to: 60)` (inclusive), a function of x like `x => x > 40` (x as a float in the unit of the regression), or an array of these. -> none | int | float | str | content | dictionary | function | array
@@ -405,6 +763,8 @@
     x-unit,
     y-unit,
     guess: guess,
+    fix: fix,
+    bounds: bounds,
     method: method,
     float: float,
     exclude: exclude,

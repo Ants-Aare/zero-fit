@@ -46,12 +46,14 @@
   }
   let x = if x == auto { fit.x-label } else { x }
   let y = if y == auto { fit.y-label } else { y }
-  let quantity(value, error, unit) = utility.parameter-quantity(
+  let fixed = fit.at("fixed", default: ())
+  let quantity(name, value, error, unit) = utility.parameter-quantity(
     value,
     error,
     unit,
     show-error: show-error,
     show-units: show-units,
+    constant: name in fixed,
     ..args,
   )
   let term(name, lead) = {
@@ -59,7 +61,7 @@
     let error = expanded(name)
     let unit = if show-units { fit.units.at(name) }
     let shown = if lead { value } else { calc.abs(value) }
-    let q = quantity(shown, error, unit)
+    let q = quantity(name, shown, error, unit)
     let error = if show-error { utility.shown-uncertainty(value, error) }
     if error != none and unit == none and utility.display-exponent(shown, error) == 0 { q = $(#q)$ }
     if lead { q } else if value < 0 { $- #q$ } else { $+ #q$ }
@@ -68,7 +70,7 @@
     (fit.equation)(term, x, y)
   } else {
     let values = fit.names.map(n => {
-      $#fit.labels.at(n) = #quantity(fit.values.at(n), expanded(n), fit.units.at(n))$
+      $#fit.labels.at(n) = #quantity(n, fit.values.at(n), expanded(n), fit.units.at(n))$
     })
     [#(fit.symbolic)(x, y), #values.join([, ])]
   }
@@ -208,14 +210,16 @@
 
   let fit = result.fit
   let factor = intervals.factor(confidence, result.dof)
+  let fixed = fit.at("fixed", default: ())
   let rows = fit
     .names
     .map(n => (
-      fit.labels.at(n),
+      if n in fixed { context [#fit.labels.at(n) #text(0.85em)[(#locale.term("fixed"))]] } else { fit.labels.at(n) },
       utility.parameter-quantity(
         fit.values.at(n),
         if fit.errors.at(n) != none { factor * fit.errors.at(n) },
         fit.units.at(n),
+        constant: n in fixed,
         ..values,
       ),
     ))
@@ -292,7 +296,7 @@
   regression,
   /// The legend entry of the line. `auto` uses `zfit.display.equation(regression)`, a dictionary passes its entries to `zfit.display.equation`, e.g. `(r-squared: false, show-units: false)`, and `none` leaves it out. -> auto | none | content | dictionary
   label: auto,
-  /// The x range of the line, e.g. `(0, 10)`. `auto` covers all data points, the excluded ones too, and 5% of that range on each side. Values may be quantities. -> auto | array
+  /// The x range of the line, e.g. `(0, 10)`. `auto` covers all data points, the excluded ones too, and 5% of that range on each side. When the x values are positive and span two decades or more (e.g. doses for a log axis), the line is sampled evenly on a log scale. Values may be quantities. -> auto | array
   domain: auto,
   /// How many points of the model the line is drawn through. -> int
   samples: 100,
@@ -355,14 +359,25 @@
     plots.push(excluded-plot)
   }
   if show-data { plots.push(points(fit.data, data)) }
+  let domain-given = domain != auto
   let domain = if domain != auto { domain } else {
     let xs = fit.data.x + if left-out != none { left-out.x } else { () }
     let (lo, hi) = (calc.min(..xs), calc.max(..xs))
     let margin = 0.05 * (hi - lo)
     (lo - margin, hi + margin)
   }
+  // over several decades of positive x (doses, concentrations), samples evenly on a log scale
   let (lo, hi) = domain.map(v => if type(v) in (int, float) { v } else { utility.read-float(v, fit.x-unit) })
-  let xs = lq.linspace(lo, hi, num: samples)
+  let positive = fit.data.x + if left-out != none { left-out.x } else { () }
+  let decades = calc.min(..positive) > 0 and calc.max(..positive) / calc.min(..positive) >= 100
+  let xs = if decades {
+    // lq.logspace takes the decimal exponents
+    let (a, b) = (calc.log(calc.min(..positive)), calc.log(calc.max(..positive)))
+    let (a, b) = if domain-given { (calc.log(calc.max(lo, 1e-300)), calc.log(calc.max(hi, 1e-300))) } else {
+      (a - 0.05 * (b - a), b + 0.05 * (b - a))
+    }
+    lq.logspace(a, b, num: samples)
+  } else { lq.linspace(lo, hi, num: samples) }
   // bands: behind the data, in the color of the curve; the wider prediction band first
   let bands = if band == none { () } else if type(band) == array { band } else { (band,) }
   let bands = bands.map(b => {
