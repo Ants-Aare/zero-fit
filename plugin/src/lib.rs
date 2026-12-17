@@ -5,6 +5,7 @@
 pub mod diff;
 pub mod expr;
 pub mod hypothesis;
+pub mod integrate;
 pub mod inverse;
 pub mod linearise;
 pub mod model;
@@ -367,6 +368,26 @@ pub fn differentiate(input: &[u8]) -> Result<Vec<u8>, String> {
     let map = decode(input)?;
     let expr = diff::read(field(&map, "expr").ok_or("missing `expr`")?)?;
     encode(vec![("expr", diff::write(&diff::differentiate(&expr)))])
+}
+
+/// ∫ f(x) dx from `from` to `to` for the model with `params`, with ∫ ∂f/∂p dx (`gradient`) for its
+/// uncertainty and f at both bounds (for uncertain bounds).
+#[cfg_attr(target_arch = "wasm32", wasm_func)]
+pub fn integrate(input: &[u8]) -> Result<Vec<u8>, String> {
+    let map = decode(input)?;
+    let model = model(&map)?;
+    let p = required(&map, "params")?;
+    let (a, b) = (number(&map, "from")?, number(&map, "to")?);
+    let r = integrate::integrate(&model, &p, a, b)?;
+    let mut vals = model.workspace();
+    encode(vec![
+        ("value", num(r.value)),
+        ("gradient", nums(&r.gradient)),
+        ("error", num(r.error)),
+        ("converged", Value::Bool(r.converged)),
+        ("f-from", num(model.eval(a, &p, &mut vals))),
+        ("f-to", num(model.eval(b, &p, &mut vals))),
+    ])
 }
 
 #[cfg(test)]
