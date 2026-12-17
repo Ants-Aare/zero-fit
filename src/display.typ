@@ -74,7 +74,8 @@
     })
     [#(fit.symbolic)(x, y), #values.join([, ])]
   }
-  if r-squared { body + [; $R^2 = #utility.statistic(fit.r-squared)$] } else { body }
+  // a regression from known parameters has an R² only if it was given
+  if r-squared and fit.r-squared != none { body + [; $R^2 = #utility.statistic(fit.r-squared)$] } else { body }
 }
 
 /// Show a regression or a summary as a table: the fitted parameters and the goodness of fit, or the statistics of `zfit.summary`.
@@ -294,7 +295,7 @@
       ),
     ))
     .flatten()
-  if not omit-r-squared {
+  if not omit-r-squared and fit.r-squared != none {
     rows += ($R^2$, nonum(utility.statistic(fit.r-squared, ..r-squared)))
   }
   if fit.reduced-chi-squared != none {
@@ -302,10 +303,10 @@
   }
   context {
     let rows = rows
-    if not omit-dof {
+    if not omit-dof and result.dof != none {
       rows += (locale.term("dof"), nonum([#result.dof]))
     }
-    if not omit-method {
+    if not omit-method and result.method != none {
       rows += (locale.term("method"), locale.method(result.method))
     }
     if confidence != none {
@@ -475,7 +476,16 @@
     excluded-plot.ignores-cycle = true
     plots.push(excluded-plot)
   }
-  if show-data { plots.push(points(fit.data, data)) }
+  // a regression from known parameters has no data: only the curve, over its domain
+  let has-data = fit.data.x.len() > 0
+  if show-data and has-data { plots.push(points(fit.data, data)) }
+  let domain = if domain == auto and not has-data {
+    assert(
+      fit.x-range != none,
+      message: "zero-fit: a regression without data needs a `domain` to plot, in display.plot or in zfit.regression.known.",
+    )
+    fit.x-range
+  } else { domain }
   let domain-given = domain != auto
   let domain = if domain != auto { domain } else {
     let xs = fit.data.x + if left-out != none { left-out.x } else { () }
@@ -485,7 +495,7 @@
   }
   // over several decades of positive x (doses, concentrations), samples evenly on a log scale
   let (lo, hi) = domain.map(v => if type(v) in (int, float) { v } else { utility.read-float(v, fit.x-unit) })
-  let positive = fit.data.x + if left-out != none { left-out.x } else { () }
+  let positive = if has-data { fit.data.x + if left-out != none { left-out.x } else { () } } else { (lo, hi) }
   let decades = calc.min(..positive) > 0 and calc.max(..positive) / calc.min(..positive) >= 100
   let xs = if decades {
     // lq.logspace takes the decimal exponents
@@ -507,6 +517,10 @@
     b
   })
   // with bands, the curve comes with its variances from the same plugin call
+  assert(
+    has-data or bands.all(b => b.kind != "prediction"),
+    message: "zero-fit: a prediction band needs the data of the fit, a regression from known parameters has none.",
+  )
   let propagated = if bands.len() > 0 { propagate(fit, xs, measurement: bands.any(b => b.kind == "prediction")) }
   let (xs, ys) = if propagated == none { map(regression, x: xs, float: true) } else { (xs, propagated.y) }
   let curve = if bands.len() > 0 { propagated.curve.map(v => if v == none { 0 } else { v }) }

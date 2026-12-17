@@ -816,3 +816,179 @@
   }
   finish(solution + (params: params, covariance: covariance), free.len(), fixed.keys(), ranges)
 }
+
+// --- regressions from known parameters -------------------------------------------------
+
+/// A regression result for `model` (a regression's name or a math equation) with the given
+/// parameter values (`arguments`, by name) instead of a fit, see known.typ.
+#let known(
+  model,
+  parameters,
+  x-unit: none,
+  y-unit: none,
+  covariance: none,
+  dof: none,
+  r-squared: none,
+  domain: none,
+  float: false,
+) = {
+  utility.assert-type(float, bool, "float", expected: "true or false")
+  assert(parameters.pos().len() == 0, message: "zero-fit: give the parameters by name, e.g. a: 2, b: \"1.2+-0.1\"")
+  let parameters = parameters.named()
+  let given = parameters.keys().map(k => k.replace("_", "-"))
+  // a model dictionary comes from zero-fit itself, e.g. a derivative
+  let model = if type(model) == dictionary { model } else if type(model) == content { custom(model) } else {
+    let models = (
+      linear: () => polynomial(1),
+      quadratic: () => polynomial(2),
+      // the degree from the number of coefficients
+      polynomial: () => polynomial(calc.max(given.len() - 1, 1)),
+      exponential: () => exponential,
+      logarithmic: () => logarithmic,
+      power: () => power,
+      michaelis-menten: () => michaelis-menten,
+      dose-response: () => dose-response(log-dose: "log-ec50" in given),
+      logistic: () => logistic,
+      gompertz: () => gompertz,
+      gaussian: () => gaussian(offset: "y0" in given),
+    )
+    assert(
+      type(model) == str and model in models,
+      message: "zero-fit: the model must be a math equation like $y = a x + b$ or one of "
+        + models.keys().map(repr).join(", ")
+        + ", got "
+        + repr(model),
+    )
+    models.at(model)()
+  }
+  let names = model.names
+  let parameters = utility.by-name(parameters, names, "parameters")
+  let missing = names.filter(n => n not in parameters)
+  assert(
+    missing.len() == 0,
+    message: "zero-fit: the value of "
+      + missing.map(n => "`" + n + "`").join(", ")
+      + " is missing: the parameters of the "
+      + model.model
+      + " model are "
+      + names.map(n => "`" + n + "`").join(", "),
+  )
+  let (xu, yu) = (resolve-unit(x-unit), resolve-unit(y-unit))
+  let read = names.map(n => read-value(parameters.at(n)))
+  // the units the model gives the parameters (from x-unit and y-unit), else their own
+  let targets = (model.units)(xu, yu, read.map(r => r.float))
+  let read = names
+    .zip(read, targets)
+    .map(((name, r, target)) => {
+      if target == none or r.unit == none { return utility.to-unit(r, target) }
+      import "lib/zero-calc/src/zero-calc.typ": impl.operations.convert-units-to-si, impl.units.equal
+      let si(q) = convert-units-to-si(q).at("unit", default: none)
+      // like "mol L^-1"
+      let text(unit) = {
+        let part(pairs, sign) = pairs.map(((u, e)) => if e == "1" and sign == "" { u } else { u + "^" + sign + e })
+        (part(unit.numerator, "") + part(unit.denominator, "-")).join(" ")
+      }
+      assert(
+        equal(si(r.data), si(utility.make-quantity(1, unit: target))),
+        message: "zero-fit: `"
+          + name
+          + "` is in "
+          + repr(text(r.unit))
+          + ", but with x-unit and y-unit the model gives it the unit "
+          + repr(text(target)),
+      )
+      utility.to-unit(r, target)
+    })
+  let p = read.map(r => r.float)
+  let units = read.zip(targets).map(((r, target)) => if target == none { r.unit } else { target })
+  let covariance = if covariance != none {
+    let size = names.len()
+    assert(
+      type(covariance) == array
+        and covariance.len() == size
+        and covariance.all(row => type(row) == array and row.len() == size and row.all(v => type(v) in (int, std.float))),
+      message: "zero-fit: `covariance` must be a "
+        + str(size)
+        + " × "
+        + str(size)
+        + " array of numbers, in the order of the parameters "
+        + names.join(", "),
+    )
+    covariance.map(row => row.map(std.float))
+  } else if read.any(r => r.uncertainty != none) {
+    // independent parameters: their uncertainties on the diagonal
+    let variance(r) = if r.uncertainty == none { 0.0 } else { calc.pow(r.uncertainty, 2) }
+    range(names.len()).map(i => range(names.len()).map(j => if i == j { variance(read.at(i)) } else { 0.0 }))
+  }
+  let errors = if covariance == none { (none,) * names.len() } else {
+    range(names.len()).map(i => if covariance.at(i).at(i) > 0 { calc.sqrt(covariance.at(i).at(i)) })
+  }
+  assert(
+    dof == none or (type(dof) in (int, std.float) and dof > 0),
+    message: "zero-fit: `dof` must be none or a positive number of degrees of freedom, got " + repr(dof),
+  )
+  assert(
+    r-squared == none or type(r-squared) in (int, std.float),
+    message: "zero-fit: `r-squared` must be none or a number, got " + repr(r-squared),
+  )
+  let x-range = if domain != none {
+    assert(
+      type(domain) == array and domain.len() == 2,
+      message: "zero-fit: `domain` must be none or a pair like (0, 10), got " + repr(domain),
+    )
+    domain.map(v => utility.read-float(v, xu))
+  }
+
+  let parameters = names
+    .enumerate()
+    .map(((j, n)) => (
+      n,
+      if float { p.at(j) } else { utility.parameter-quantity(p.at(j), errors.at(j), units.at(j)) },
+    ))
+    .to-dict()
+  let values = if float {
+    (uncertainties: names.zip(errors).to-dict(), r-squared: r-squared, chi-squared: none, reduced-chi-squared: none)
+  } else {
+    (r-squared: utility.statistic(r-squared), chi-squared: none, reduced-chi-squared: none)
+  }
+  let result = (
+    model: model.model,
+    parameters: parameters,
+    ..values,
+    dof: dof,
+    method: none,
+    fit: (
+      names: names,
+      labels: model.labels,
+      values: names.zip(p).to-dict(),
+      errors: names.zip(errors).to-dict(),
+      covariance: covariance,
+      units: names.zip(units).to-dict(),
+      r-squared: r-squared,
+      chi-squared: none,
+      reduced-chi-squared: none,
+      residuals: (),
+      converged: true,
+      plugin-model: model.plugin,
+      expr: model.expr,
+      params: p,
+      x-unit: xu,
+      y-unit: yu,
+      x-range: x-range,
+      data: (x: (), y: (), xerr: none, yerr: none),
+      excluded: none,
+      fixed: (),
+      bounds: (:),
+      equation: model.equation,
+      symbolic: model.symbolic,
+      x-label: model.x-label,
+      y-label: model.y-label,
+      n: 0,
+      known: true,
+    ),
+  )
+  for (name, value) in parameters {
+    if name not in result { result.insert(name, value) }
+  }
+  result
+}

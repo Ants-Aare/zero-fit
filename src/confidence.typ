@@ -89,6 +89,10 @@
   let p = 0.5 + float(spec.level / 100%) / 2
   if spec.distribution == "normal" { return normal-quantile(p) }
   assert(
+    dof != none,
+    message: "zero-fit: a confidence interval with Student's t needs the degrees of freedom: give `dof` to zfit.regression.known, or use (k: 2) or (level: 95%, distribution: \"normal\").",
+  )
+  assert(
     type(dof) in (int, float) and dof > 0,
     message: "zero-fit: a confidence interval with Student's t needs at least one degree of freedom, got "
       + repr(dof)

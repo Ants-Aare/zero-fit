@@ -100,10 +100,21 @@
   let (xs, ys, x-errors, y-errors) = if y != auto {
     let given = read(y, fit.y-unit)
     let ys = given.map(d => d.float)
-    (models.invert(fit.plugin-model, fit.params, ys, fit.data, domain: domain), ys, none, given.map(d => d.uncertainty))
+    // without data, the search for x needs a range: the given one or that of a known regression
+    let domain = if domain == none and fit.data.x.len() == 0 { fit.x-range } else { domain }
+    let xs = models.invert(fit.plugin-model, fit.params, ys, fit.data, domain: domain)
+    assert(
+      domain != none or fit.data.x.len() > 0 or xs.all(utility.is-finite),
+      message: "zero-fit: no x found for some y. A regression without data needs a `domain` to search in, in map or in zfit.regression.known.",
+    )
+    (xs, ys, none, given.map(d => d.uncertainty))
   } else {
     let given = if x != auto { read(x, fit.x-unit) }
     let xs = if x != auto { given.map(d => d.float) } else {
+      assert(
+        domain != none or fit.x-range != none,
+        message: "zero-fit: a regression without data needs a `domain` to sample, in map or in zfit.regression.known.",
+      )
       let (lo, hi) = if domain != none { domain } else { fit.x-range }
       linspace(lo, hi, samples)
     }

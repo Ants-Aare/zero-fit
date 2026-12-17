@@ -3,6 +3,7 @@
 #let namespaces = (
   "": ("map.typ", "statistics.typ", "help.typ"),
   "regression": ("regression.typ",),
+  "regression.known": ("known.typ",),
   "display": ("display.typ",),
   "test": ("tests.typ",),
 )
@@ -50,7 +51,7 @@
   {
     let scope = (zfit: zfit, zcalc: zcalc, lq: lq, zi: zi, num: num)
     let exported(namespace) = if namespace == "" { dictionary(zfit).keys() } else {
-      dictionary(dictionary(zfit).at(namespace)).keys()
+      dictionary(namespace.split(".").fold(zfit, (module, key) => dictionary(module).at(key))).keys()
     }
     let parse(namespace) = {
       let module = tidy.parse-module(

@@ -1,3 +1,6 @@
+// Regressions from known parameters instead of data, as `zfit.regression.known.linear(...)` etc.
+#import "known.typ"
+
 /// Fit a straight line $y = a x + b$ to data with uncertainties and units.
 ///
 /// The slope `a` gets the unit of y per x, the intercept `b` the unit of y. Parameters with uncertainties can go straight into `zcalc` calculations.
