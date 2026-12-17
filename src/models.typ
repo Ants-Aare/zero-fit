@@ -111,6 +111,7 @@
       residuals: residuals,
       converged: solution.converged,
       plugin-model: model.plugin,
+      expr: model.expr,
       params: p,
       x-unit: data.x-unit,
       y-unit: data.y-unit,
@@ -216,9 +217,10 @@
 )
 
 /// y = a xⁿ + b xⁿ⁻¹ + ... (parameters from the highest power)
-#let polynomial(degree) = {
+#let polynomial(degree, constant: false) = {
+  // degree 0 (a constant) only for derivatives and known parameters, not for fits
   assert(
-    type(degree) == int and degree >= 1 and degree < letters.len(),
+    type(degree) == int and degree >= (if constant { 0 } else { 1 }) and degree < letters.len(),
     message: "zero-fit: the polynomial degree must be an integer between 1 and 25, got " + repr(degree),
   )
   let names = letters.slice(0, degree + 1)
@@ -230,7 +232,9 @@
       if k == 0 { c } else if k == 1 { $#c thin #x$ } else { $#c thin #x^#k$ }
     })
   preset(
-    if degree == 1 { "linear" } else if degree == 2 { "quadratic" } else { "polynomial" },
+    if degree == 0 { "constant" } else if degree == 1 { "linear" } else if degree == 2 { "quadratic" } else {
+      "polynomial"
+    },
     names,
     (preset: "polynomial", degree: degree),
     (xu, yu, p) => powers.map(k => multiply-unit((yu, pow-unit(xu, -k)))),
@@ -831,6 +835,7 @@
   r-squared: none,
   domain: none,
   float: false,
+  fixed: (),
 ) = {
   utility.assert-type(float, bool, "float", expected: "true or false")
   assert(parameters.pos().len() == 0, message: "zero-fit: give the parameters by name, e.g. a: 2, b: \"1.2+-0.1\"")
@@ -841,8 +846,8 @@
     let models = (
       linear: () => polynomial(1),
       quadratic: () => polynomial(2),
-      // the degree from the number of coefficients
-      polynomial: () => polynomial(calc.max(given.len() - 1, 1)),
+      // the degree from the number of coefficients; one is a constant
+      polynomial: () => polynomial(calc.max(given.len() - 1, 0), constant: true),
       exponential: () => exponential,
       logarithmic: () => logarithmic,
       power: () => power,
@@ -943,7 +948,7 @@
     .enumerate()
     .map(((j, n)) => (
       n,
-      if float { p.at(j) } else { utility.parameter-quantity(p.at(j), errors.at(j), units.at(j)) },
+      if float { p.at(j) } else { utility.parameter-quantity(p.at(j), errors.at(j), units.at(j), constant: n in fixed) },
     ))
     .to-dict()
   let values = if float {
@@ -977,7 +982,7 @@
       x-range: x-range,
       data: (x: (), y: (), xerr: none, yerr: none),
       excluded: none,
-      fixed: (),
+      fixed: fixed,
       bounds: (:),
       equation: model.equation,
       symbolic: model.symbolic,

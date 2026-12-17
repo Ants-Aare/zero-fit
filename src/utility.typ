@@ -113,6 +113,13 @@
   (values: data.values, errors: errs, unit: target)
 }
 
+/// `label` with the primes of the `order`-th derivative: y′, y″, y‴, y⁗, then y⁽⁵⁾.
+#let prime(label, order) = {
+  if order == 0 { return label }
+  let primes = (sym.prime, sym.prime.double, sym.prime.triple, sym.prime.quad)
+  math.attach(label, tr: if order <= primes.len() { primes.at(order - 1) } else { $(#order)$ })
+}
+
 /// Checks that the arrays `x` and `y` have the same length.
 #let assert-same-length(x, y) = {
   if x.len() != y.len() {

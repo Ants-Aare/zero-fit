@@ -22,7 +22,7 @@
   regression,
   /// The symbol for the independent variable. `auto` uses $x$, or the variable of a custom model. -> auto | content
   x: auto,
-  /// The symbol for the dependent variable. `auto` uses $y$, or the left side of a custom model. -> auto | content
+  /// The symbol for the dependent variable. `auto` uses $y$, or the left side of a custom model. For a derivative from `zfit.derive`, the symbol gets its primes: `y: $h$` shows $h'$. -> auto | content
   y: auto,
   /// Whether to append the coefficient of determination $R^2$. -> bool
   r-squared: true,
@@ -45,7 +45,8 @@
     if error != none { factor * error }
   }
   let x = if x == auto { fit.x-label } else { x }
-  let y = if y == auto { fit.y-label } else { y }
+  // a derivative gives the symbol its primes: y: $h$ shows h′
+  let y = if y == auto { fit.y-label } else { utility.prime(y, fit.at("order", default: 0)) }
   let fixed = fit.at("fixed", default: ())
   let quantity(name, value, error, unit) = utility.parameter-quantity(
     value,
