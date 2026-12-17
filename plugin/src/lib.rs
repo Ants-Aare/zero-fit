@@ -3,10 +3,13 @@
 //! solves them for x. Input and output are CBOR maps.
 
 pub mod expr;
+pub mod hypothesis;
 pub mod inverse;
 pub mod linearise;
 pub mod model;
+pub mod propagate;
 pub mod solver;
+pub mod stats;
 
 use ciborium::Value;
 use expr::as_f64;
@@ -193,6 +196,166 @@ pub fn run_invert(map: &[(Value, Value)]) -> Result<Vec<f64>, String> {
         .collect())
 }
 
+/// An array of numbers in which `none` stands for a non-finite value.
+fn floats_or_nan(value: Option<&Value>, name: &str) -> Result<Option<Vec<f64>>, String> {
+    match value {
+        None => Ok(None),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|v| if v.is_null() { Ok(f64::NAN) } else { as_f64(v).ok_or_else(|| format!("`{name}` must only contain numbers")) })
+            .collect::<Result<Vec<_>, _>>()
+            .map(Some),
+        Some(_) => Err(format!("`{name}` must be an array")),
+    }
+}
+
+fn number(map: &[(Value, Value)], name: &str) -> Result<f64, String> {
+    field(map, name).and_then(as_f64).ok_or_else(|| format!("missing number `{name}`"))
+}
+
+fn text<'a>(map: &'a [(Value, Value)], name: &str) -> Result<&'a str, String> {
+    match field(map, name) {
+        Some(Value::Text(t)) => Ok(t),
+        _ => Err(format!("missing text `{name}`")),
+    }
+}
+
+fn flag(map: &[(Value, Value)], name: &str) -> bool {
+    matches!(field(map, name), Some(Value::Bool(true)))
+}
+
+fn opt(v: Option<f64>) -> Value {
+    v.map(num).unwrap_or(Value::Null)
+}
+
+/// A function of Student's t, F or the normal distribution: `(fn: "t-quantile", args: (0.975, 4))`.
+#[cfg_attr(target_arch = "wasm32", wasm_func)]
+pub fn distribution(input: &[u8]) -> Result<Vec<u8>, String> {
+    let map = decode(input)?;
+    let a = required(&map, "args")?;
+    let arg = |i: usize| a.get(i).copied().ok_or_else(|| "too few `args`".to_string());
+    let value = match text(&map, "fn")? {
+        "t-cdf" => stats::t_cdf(arg(0)?, arg(1)?),
+        "t-quantile" => stats::t_quantile(arg(0)?, arg(1)?),
+        "f-cdf" => stats::f_cdf(arg(0)?, arg(1)?, arg(2)?),
+        "f-quantile" => stats::f_quantile(arg(0)?, arg(1)?, arg(2)?),
+        "normal-quantile" => stats::normal_quantile(arg(0)?),
+        other => return Err(format!("unknown distribution function `{other}`")),
+    };
+    encode(vec![("value", num(value))])
+}
+
+/// A hypothesis or outlier test (`test`: "t", "f", "anova", "grubbs" or "dixon"). Problems with
+/// the data come back as `error` for Typst to report.
+#[cfg_attr(target_arch = "wasm32", wasm_func)]
+pub fn hypothesis(input: &[u8]) -> Result<Vec<u8>, String> {
+    let map = decode(input)?;
+    match run_hypothesis(&map) {
+        Ok(pairs) => encode(pairs),
+        Err(error) => encode(vec![("error", Value::Text(error))]),
+    }
+}
+
+pub fn run_hypothesis(map: &[(Value, Value)]) -> Result<Vec<(&'static str, Value)>, String> {
+    use hypothesis::Alternative;
+    let level = number(map, "level")?;
+    let alternative = || text(map, "alternative").and_then(Alternative::parse);
+    let interval = |(lo, hi): (Option<f64>, Option<f64>)| Value::Array(vec![opt(lo), opt(hi)]);
+    Ok(match text(map, "test")? {
+        "t" => {
+            let x = required(map, "x")?;
+            let y = floats(field(map, "y"), "y")?;
+            let r = hypothesis::t_test(&x, y.as_deref(), number(map, "mu")?, flag(map, "paired"), flag(map, "equal-variance"), alternative()?, level)?;
+            vec![
+                ("method", Value::Text(r.method.into())),
+                ("statistic", num(r.statistic)),
+                ("dof", num(r.dof)),
+                ("p", num(r.p)),
+                ("estimate", num(r.estimate)),
+                ("se", num(r.se)),
+                ("interval", interval(r.interval)),
+                ("means", nums(&r.means)),
+            ]
+        }
+        "f" => {
+            let (ratio, d1, d2, p, bounds) = hypothesis::f_test(&required(map, "x")?, &required(map, "y")?, alternative()?, level)?;
+            vec![("statistic", num(ratio)), ("dof", nums(&[d1, d2])), ("p", num(p)), ("interval", interval(bounds))]
+        }
+        "anova" => {
+            let groups = match field(map, "groups") {
+                Some(Value::Array(items)) => items
+                    .iter()
+                    .map(|g| floats(Some(g), "groups")?.ok_or_else(|| "empty group".to_string()))
+                    .collect::<Result<Vec<_>, _>>()?,
+                _ => return Err("missing `groups`".into()),
+            };
+            let r = hypothesis::anova(&groups)?;
+            vec![
+                ("statistic", num(r.statistic)),
+                ("dof", nums(&[r.dof.0, r.dof.1])),
+                ("p", num(r.p)),
+                ("ss-between", num(r.ss_between)),
+                ("ss-within", num(r.ss_within)),
+                ("means", nums(&r.means)),
+            ]
+        }
+        "grubbs" => {
+            let (index, statistic, critical, p) = hypothesis::grubbs(&required(map, "x")?, alternative()?, level)?;
+            vec![("index", Value::Integer((index as u64).into())), ("statistic", num(statistic)), ("critical", num(critical)), ("p", num(p))]
+        }
+        "dixon" => {
+            let (index, statistic, critical) = hypothesis::dixon(&required(map, "x")?, level)?;
+            vec![("index", Value::Integer((index as u64).into())), ("statistic", num(statistic)), ("critical", num(critical))]
+        }
+        other => return Err(format!("unknown test `{other}`")),
+    })
+}
+
+/// The fitted curve at `x` with its variance from the covariance of the parameters, the slopes
+/// and, with `measurement: true`, the variance of a new measurement.
+#[cfg_attr(target_arch = "wasm32", wasm_func)]
+pub fn propagate(input: &[u8]) -> Result<Vec<u8>, String> {
+    let map = decode(input)?;
+    let model = model(&map)?;
+    let p = required(&map, "params")?;
+    let xs = floats_or_nan(field(&map, "x"), "x")?.ok_or("missing `x`")?;
+    let mut vals = model.workspace();
+    let y: Vec<f64> = xs.iter().map(|&x| model.eval(x, &p, &mut vals)).collect();
+    let covariance = match field(&map, "covariance") {
+        Some(Value::Array(rows)) => Some(
+            rows.iter()
+                .map(|r| floats_or_nan(Some(r), "covariance").map(|r| r.unwrap_or_default()))
+                .collect::<Result<Vec<_>, _>>()?,
+        ),
+        _ => None,
+    };
+    let curve = covariance.map(|c| propagate::curve_variance(&model, &p, &c, &xs));
+    let range = required(&map, "x-range")?;
+    let width = if range.len() == 2 && range[1] > range[0] { range[1] - range[0] } else { 1.0 };
+    let slopes = propagate::slopes(&model, &p, &xs, width);
+    let mut out = vec![
+        ("y", nums(&y)),
+        ("curve", curve.as_deref().map(nums).unwrap_or(Value::Null)),
+        ("slope", nums(&slopes)),
+    ];
+    if flag(&map, "measurement") {
+        let yerr = floats(field(&map, "yerr"), "yerr")?;
+        let xerr = floats(field(&map, "xerr"), "xerr")?;
+        let residuals = floats_or_nan(field(&map, "residuals"), "residuals")?.unwrap_or_default();
+        let variance = propagate::measurement_variance(
+            &xs,
+            &slopes,
+            &required(&map, "data-x")?,
+            yerr.as_deref(),
+            xerr.as_deref(),
+            &residuals,
+            p.len(),
+        );
+        out.push(("measurement", nums(&variance)));
+    }
+    encode(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -341,5 +504,44 @@ mod tests {
         let pairs = vec![("params", arr(&[1.0])), ("y", arr(&[4.0, -1.0])), ("data-x", arr(&[1.0, 2.0, 3.0])), ("data-y", arr(&[1.0, 4.0, 9.0]))];
         let xs = run_invert(&input(sq, pairs)).unwrap();
         assert!((xs[0] - 2.0).abs() < 1e-12 && xs[1].is_nan());
+    }
+
+    #[test]
+    fn propagate_linear() {
+        // y = a x + b: Var = x² C_aa + 2 x C_ab + C_bb, slope a
+        let cov = Value::Array(vec![arr(&[0.04, -0.01]), arr(&[-0.01, 0.09])]);
+        let pairs = vec![
+            ("params", arr(&[2.0, 1.0])),
+            ("covariance", cov),
+            ("x", arr(&[0.0, 1.5, 3.0])),
+            ("x-range", arr(&[0.0, 2.0])),
+            ("measurement", Value::Bool(true)),
+            ("data-x", arr(&[0.0, 1.0, 2.0])),
+            ("yerr", arr(&[0.1, 0.2, 0.4])),
+        ];
+        let out = propagate(&{
+            let mut b = Vec::new();
+            ciborium::into_writer(&Value::Map(input(preset("polynomial", Some(1)), pairs)), &mut b).unwrap();
+            b
+        })
+        .unwrap();
+        let out = decode(&out).unwrap();
+        let get = |k: &str| floats(field(&out, k), k).unwrap().unwrap();
+        assert_eq!(get("y"), vec![1.0, 4.0, 7.0]);
+        for (x, v) in [0.0, 1.5, 3.0].iter().zip(get("curve")) {
+            let want = x * x * 0.04 - 2.0 * x * 0.01 + 0.09;
+            assert!((v - want).abs() < 1e-12, "{v} {want}");
+        }
+        assert!(get("slope").iter().all(|s| (s - 2.0).abs() < 1e-9));
+        // yerr interpolated: 0.3 at x = 1.5, the last value beyond the data
+        let m = get("measurement");
+        assert!((m[1] - 0.09).abs() < 1e-12 && (m[2] - 0.16).abs() < 1e-12);
+    }
+
+    #[test]
+    fn hypothesis_errors_are_values() {
+        let map = vec![(t("test"), t("t")), (t("x"), arr(&[1.0])), (t("level"), Value::Float(0.95)), (t("mu"), Value::Float(0.0)), (t("alternative"), t("two-sided"))];
+        let err = run_hypothesis(&map).unwrap_err();
+        assert!(err.contains("at least 2 values"));
     }
 }
