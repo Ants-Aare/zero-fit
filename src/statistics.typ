@@ -1,4 +1,4 @@
-/// Calculate the mean of the values, with its standard error $s slash sqrt(n)$ as uncertainty.
+/// Calculate the mean of the values, with its standard error $s slash sqrt(n)$ as uncertainty, or a confidence interval with `confidence: 95%`.
 ///
 /// The uncertainties of the values are not used, see `zfit.weighted-average` for that. A single value has no uncertainty.
 ///
@@ -15,15 +15,21 @@
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
   /// `true` returns a plain float in the unit of the result instead of a zero-calc quantity. -> bool
+  /// Widen the uncertainty to a confidence interval: a level like `95%` (Student's $t$ with $n - 1$ degrees of freedom), `(level: 95%, distribution: "normal")`, a coverage factor `(k: 2)` or `(sigma: 3)`. -> none | ratio | dictionary
+  confidence: none,
   float: false,
   /// Options for zero's rounding of the result, merged into the default, e.g. `(mode: "figures", precision: 3)`. -> dictionary
   round: (:),
 ) = {
+  import "confidence.typ" as intervals
   import "utility.typ": assert-type, result-value, mean-with-error, read-values
   assert-type(float, bool, "float", expected: "true or false")
   assert-type(round, dictionary, "round", expected: "a dictionary of zero rounding options")
   let d = read-values(values, unit)
   let (mean, error) = mean-with-error(d.values)
+  let error = if error != none and confidence != none { error * intervals.factor(confidence, d.values.len() - 1) } else {
+    error
+  }
   result-value(mean, error, d.unit, float: float, round: round)
 }
 
@@ -44,10 +50,13 @@
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
   /// `true` returns a plain float in the unit of the result instead of a zero-calc quantity. -> bool
+  /// Widen the uncertainty to a confidence interval: a level like `95%` (Student's $t$ with $n - 1$ degrees of freedom), `(level: 95%, distribution: "normal")`, a coverage factor `(k: 2)` or `(sigma: 3)`. -> none | ratio | dictionary
+  confidence: none,
   float: false,
   /// Options for zero's rounding of the result, merged into the default, e.g. `(mode: "figures", precision: 3)`. -> dictionary
   round: (:),
 ) = {
+  import "confidence.typ" as intervals
   import "utility.typ": assert-type, result-value, read-axis
   assert-type(float, bool, "float", expected: "true or false")
   assert-type(round, dictionary, "round", expected: "a dictionary of zero rounding options")
@@ -60,7 +69,9 @@
   let w = d.errors.map(e => 1 / (e * e))
   let total = w.sum()
   let m = range(d.values.len()).map(i => w.at(i) * d.values.at(i)).sum() / total
-  result-value(m, calc.sqrt(1 / total), d.unit, float: float, round: round)
+  let error = calc.sqrt(1 / total)
+  if confidence != none { error *= intervals.factor(confidence, d.values.len() - 1) }
+  result-value(m, error, d.unit, float: float, round: round)
 }
 
 /// Calculate the median: the middle value, or the mean of the two middle values.
@@ -330,10 +341,13 @@
   /// The unit of the result: given to plain numbers, and quantities are converted to it. E.g. `zi.m` or `"mol L^-1"`. -> none | str | function | content
   unit: none,
   /// `true` gives every entry as a plain float in its unit instead of a zero-calc quantity. -> bool
+  /// Widen the uncertainty to a confidence interval: a level like `95%` (Student's $t$ with $n - 1$ degrees of freedom), `(level: 95%, distribution: "normal")`, a coverage factor `(k: 2)` or `(sigma: 3)`. -> none | ratio | dictionary
+  confidence: none,
   float: false,
   /// Options for zero's rounding of the result, merged into the default, e.g. `(mode: "figures", precision: 3)`. -> dictionary
   round: (:),
 ) = {
+  import "confidence.typ" as intervals
   import "utility.typ": (
     assert-type, interpolate-percentile, mean-with-error, modes, position-round, read-values, result-value,
     sample-variance, spread-round,
@@ -351,7 +365,13 @@
   let variance = if n >= 2 { sample-variance(d.values) }
   (
     n: n,
-    average: result-value(mean, error, d.unit, float: float, round: round),
+    average: result-value(
+      mean,
+      if error != none and confidence != none { error * intervals.factor(confidence, n - 1) } else { error },
+      d.unit,
+      float: float,
+      round: round,
+    ),
     median: position(interpolate-percentile(sorted, 0.5)),
     mode: modes(d.values).map(position),
     min: position(sorted.first()),

@@ -6,6 +6,39 @@
   range(num).map(i => start + (stop - start) * i / (num - 1))
 }
 
+/// The curve at each x with, from one plugin call: `y`, the variance `curve` from the covariance of
+/// the parameters (J C Jᵀ, none without a covariance), the `slope` and, with `measurement: true`, the
+/// variance of a single new measurement (`measurement`): the uncertainties of the data interpolated
+/// in x (`yerr`, and `xerr` times the slope), or the residual variance of an unweighted fit.
+#let propagate(fit, xs, measurement: false) = {
+  let data = fit.data
+  let input = (
+    model: fit.plugin-model,
+    params: fit.params,
+    covariance: fit.covariance,
+    x: xs,
+    // sets the step of the slopes; a known regression without domain has none
+    x-range: if fit.x-range == none { (0, 0) } else { fit.x-range },
+    measurement: measurement,
+  )
+  if measurement { input += (data-x: data.x, yerr: data.yerr, xerr: data.xerr, residuals: fit.residuals) }
+  let r = cbor(models.fitter.propagate(cbor.encode(input)))
+  let nan(values) = values.map(v => if v == none { float.nan } else { v })
+  (
+    y: nan(r.y),
+    curve: if r.curve == none { xs.map(_ => none) } else { nan(r.curve) },
+    slope: nan(r.slope),
+    measurement: if measurement { nan(r.measurement) },
+  )
+}
+
+/// The variance of the fitted curve at each x, from the covariance of the parameters: J C Jᵀ with
+/// J = ∂f/∂p. `none` where the fit has no covariance.
+#let curve-variance(fit, xs) = propagate(fit, xs).curve
+
+/// The variance of a single new measurement at each x.
+#let measurement-variance(fit, xs) = propagate(fit, xs, measurement: true).measurement
+
 /// Evaluate a regression: y at given x values, x at given y values, or points along the fitted curve, as two arrays `(xs, ys)`.
 ///
 /// - `zfit.map(reg, x: 2)`: y at the given x value(s)
@@ -43,7 +76,10 @@
   samples: 100,
   /// `true` returns plain floats in the units of the regression instead of zero-calc quantities. -> bool
   float: false,
+  /// Widen the uncertainties to a confidence interval: a level like `95%` (Student's $t$ with the degrees of freedom of the fit), `(level: 95%, distribution: "normal")`, a coverage factor `(k: 2)` or `(sigma: 3)`. -> none | ratio | dictionary
+  confidence: none,
 ) = {
+  import "confidence.typ" as intervals
   utility.assert-regression(regression, "map")
   utility.assert-type(float, bool, "float", expected: "true or false")
   assert(x == auto or y == auto, message: "zero-fit: map takes either `x` or `y`, not both.")
@@ -71,38 +107,14 @@
       let (lo, hi) = if domain != none { domain } else { fit.x-range }
       linspace(lo, hi, samples)
     }
-    (xs, f(fit.params, xs), if x != auto { given.map(d => d.uncertainty) }, none)
+    (xs, none, if x != auto { given.map(d => d.uncertainty) }, none)
   }
-  if float { return (xs, ys) }
+  if float { return (xs, if ys == none { f(fit.params, xs) } else { ys }) }
 
-  // uncertainty of the fitted curve at each x: J C Jᵀ with J = ∂f/∂p
-  let p = fit.params
-  let c = fit.covariance
-  let curve-variance = if c == none { xs.map(_ => none) } else {
-    let jacobian = range(p.len()).map(k => {
-      let h = 1e-3 * calc.sqrt(calc.abs(c.at(k).at(k)))
-      if h == 0 { return xs.map(_ => 0) }
-      let (up, down) = (p, p)
-      up.at(k) += h
-      down.at(k) -= h
-      f(up, xs).zip(f(down, xs)).map(((a, b)) => (a - b) / (2 * h))
-    })
-    range(xs.len()).map(i => {
-      let sum = 0
-      for k in range(p.len()) {
-        for l in range(p.len()) { sum += jacobian.at(k).at(i) * jacobian.at(l).at(i) * c.at(k).at(l) }
-      }
-      sum
-    })
-  }
-  let (lo, hi) = fit.x-range
-  let width = if hi > lo { hi - lo } else { 1 }
-  let slopes = {
-    let h = xs.map(v => if utility.is-finite(v) { 1e-6 * calc.max(calc.abs(v), width) } else { 1 })
-    let up = f(p, xs.zip(h).map(((v, d)) => v + d))
-    let down = f(p, xs.zip(h).map(((v, d)) => v - d))
-    range(xs.len()).map(i => (up.at(i) - down.at(i)) / (2 * h.at(i)))
-  }
+  let curve = propagate(fit, xs)
+  let ys = if ys == none { curve.y } else { ys }
+  let curve-variance = curve.curve
+  let slopes = curve.slope
   let combine(..parts) = {
     let parts = parts.pos().filter(v => v != none)
     if parts.len() == 0 { none } else { calc.sqrt(parts.sum()) }
@@ -124,6 +136,10 @@
     ))
     (x-in, y-out)
   }
+  // the calculated side as a confidence interval; the given values keep their uncertainty
+  let factor = intervals.factor(confidence, regression.dof)
+  let widen(errors) = errors.map(e => if e != none { factor * e })
+  let (x-out, y-out) = if y != auto { (widen(x-out), y-out) } else { (x-out, widen(y-out)) }
   (
     range(xs.len()).map(i => utility.result-value(xs.at(i), x-out.at(i), fit.x-unit)),
     range(ys.len()).map(i => utility.result-value(ys.at(i), y-out.at(i), fit.y-unit)),

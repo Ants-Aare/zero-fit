@@ -26,15 +26,24 @@
   y: auto,
   /// Whether to append the coefficient of determination $R^2$. -> bool
   r-squared: true,
-  /// Whether to show the uncertainties of the parameters. Without, the values are rounded as they would be with their uncertainty. -> bool
-  show-error: false,
+  /// Whether to show the uncertainties of the parameters. Without, the values are rounded as they would be with their uncertainty. `auto`: only with `confidence`. -> auto | bool
+  show-error: auto,
   /// Whether to show the units of the parameters. -> bool
   show-units: true,
+  /// Show the uncertainties as a confidence interval instead of the standard uncertainty: a level like `95%` (Student's $t$ with the degrees of freedom of the fit), `(level: 95%, distribution: "normal")`, a coverage factor `(k: 2)` or `(sigma: 3)`. -> none | ratio | dictionary
+  confidence: none,
   /// Options for zero, applied to every parameter: `round` (merged into the default of 2 significant figures for the uncertainty, the value follows it), `exponent`, `uncertainty-mode`, `decimal-separator`, ... -> any
   ..args,
 ) = {
   import "utility.typ"
+  import "confidence.typ" as intervals
+  let show-error = if show-error == auto { confidence != none } else { show-error }
   let fit = regression.fit
+  let factor = intervals.factor(confidence, regression.dof)
+  let expanded(name) = {
+    let error = fit.errors.at(name)
+    if error != none { factor * error }
+  }
   let x = if x == auto { fit.x-label } else { x }
   let y = if y == auto { fit.y-label } else { y }
   let quantity(value, error, unit) = utility.parameter-quantity(
@@ -47,7 +56,7 @@
   )
   let term(name, lead) = {
     let value = fit.values.at(name)
-    let error = fit.errors.at(name)
+    let error = expanded(name)
     let unit = if show-units { fit.units.at(name) }
     let shown = if lead { value } else { calc.abs(value) }
     let q = quantity(shown, error, unit)
@@ -59,7 +68,7 @@
     (fit.equation)(term, x, y)
   } else {
     let values = fit.names.map(n => {
-      $#fit.labels.at(n) = #quantity(fit.values.at(n), fit.errors.at(n), fit.units.at(n))$
+      $#fit.labels.at(n) = #quantity(fit.values.at(n), expanded(n), fit.units.at(n))$
     })
     [#(fit.symbolic)(x, y), #values.join([, ])]
   }
@@ -109,11 +118,14 @@
   values: (:),
   /// Options for zero's `num` for $R^2$, e.g. `(round: (precision: 3))`. The default is 4 decimal places. -> dictionary
   r-squared: (:),
+  /// Show the uncertainties as a confidence interval instead of the standard uncertainty, with a row saying which: a level like `95%` (Student's $t$ with the degrees of freedom of the fit, or $n - 1$ for the mean of a summary), `(level: 95%, distribution: "normal")`, a coverage factor `(k: 2)` or `(sigma: 3)`. -> none | ratio | dictionary
+  confidence: none,
   /// Arguments for Typst's `table`, e.g. `stroke`, `fill` or `inset`. -> any
   ..args,
 ) = {
   import "utility.typ"
   import "locale.typ"
+  import "confidence.typ" as intervals
   import "lib/zero/src/zero.typ": nonum, ztable
   utility.assert-type(values, dictionary, "values", expected: "a dictionary of options")
   utility.assert-type(r-squared, dictionary, "r-squared", expected: "a dictionary of options for zero's num")
@@ -153,13 +165,21 @@
     let (user-round, options) = utility.round-option(arguments(..values))
     let error = result.at("standard-error", default: none)
     let error = if error != none { utility.read-value(error).float }
+    let n = result.at("n", default: none)
+    assert(
+      confidence == none or n != none,
+      message: "zero-fit: a confidence interval for a summary needs its `n`, the number of values.",
+    )
+    let dof = if n != none { n - 1 }
+    let factor = if confidence == none or "average" not in result or n < 2 { 1 } else { intervals.factor(confidence, dof) }
     let cell(key, value) = if value == none { nonum[–] } else {
       let v = utility.read-value(value)
       let stored = if v.data != none { v.data.at("round", default: none) }
       let round = if stored != none { stored } else if key in ("variance", "std", "standard-error") {
         utility.spread-round
       } else if key in ("n", "average") { (:) } else { utility.position-round(v.float, error) }
-      utility.parameter-quantity(v.float, v.uncertainty, v.unit, ..options, round: round + user-round)
+      let uncertainty = if key == "average" and v.uncertainty != none { factor * v.uncertainty } else { v.uncertainty }
+      utility.parameter-quantity(v.float, uncertainty, v.unit, ..options, round: round + user-round)
     }
     // with no repeated value every value is a mode, which says nothing
     let n = result.at("n", default: none)
@@ -179,16 +199,25 @@
           (label, shown)
         })
         .flatten()
+      if confidence != none and "average" in result and n >= 2 {
+        rows += (locale.term("uncertainty"), nonum(intervals.describe(confidence, dof)))
+      }
       make-table((), rows)
     }
   }
 
   let fit = result.fit
+  let factor = intervals.factor(confidence, result.dof)
   let rows = fit
     .names
     .map(n => (
       fit.labels.at(n),
-      utility.parameter-quantity(fit.values.at(n), fit.errors.at(n), fit.units.at(n), ..values),
+      utility.parameter-quantity(
+        fit.values.at(n),
+        if fit.errors.at(n) != none { factor * fit.errors.at(n) },
+        fit.units.at(n),
+        ..values,
+      ),
     ))
     .flatten()
   if not omit-r-squared {
@@ -204,6 +233,9 @@
     }
     if not omit-method {
       rows += (locale.term("method"), locale.method(result.method))
+    }
+    if confidence != none {
+      rows += (locale.term("uncertainty"), nonum(intervals.describe(confidence, result.dof)))
     }
     make-table(
       (std.table.header(std.table.cell(colspan: 2, align: center, (fit.symbolic)(fit.x-label, fit.y-label))),),
@@ -274,14 +306,17 @@
   show-data: true,
   /// Whether to draw the points left out of the fit. -> bool
   show-excluded: true,
+  /// Bands around the fitted curve: `"confidence"`, where the true curve lies, or `"prediction"`, where a new measurement would fall (from the uncertainties of the data, or the scatter of the residuals for a fit without uncertainties). A dictionary sets the level and the look: `(kind: "prediction", confidence: 99%, fill: red.transparentize(80%), label: [99 % prediction band])`; `confidence` takes the same values as in `zfit.display.table` (default `95%` with Student's $t$), the other entries go to `lq.fill-between`. An array draws several bands. -> none | str | dictionary | array
+  band: none,
   /// A table of the fitted values (`zfit.display.table`) inside the diagram. `none` for no table, or a dictionary with the keys `position` (an alignment, default `top + left`) and `args` (arguments for `zfit.display.table`, default `(fill: white, inset: 3pt)`). The table is set in 80% of the text size. -> none | dictionary
   info-table: none,
   /// Arguments for both plots, e.g. `color`. -> any
   ..args,
 ) = {
   import "@preview/lilaq:0.6.0" as lq
-  import "map.typ": map
+  import "map.typ": map, propagate
   import "utility.typ"
+  import "confidence.typ" as intervals
   utility.assert-regression(regression, "display.plot")
   assert(args.pos().len() == 0, message: "zero-fit: display.plot takes one positional argument, the regression.")
   for (name, value) in (data: data, line: line, excluded: excluded) {
@@ -326,10 +361,56 @@
     let margin = 0.05 * (hi - lo)
     (lo - margin, hi + margin)
   }
-  plots.push(lq.plot(
-    ..map(regression, domain: domain, samples: samples, float: true),
-    ..(mark: none, label: label) + shared + line,
-  ))
+  let (lo, hi) = domain.map(v => if type(v) in (int, float) { v } else { utility.read-float(v, fit.x-unit) })
+  let xs = lq.linspace(lo, hi, num: samples)
+  // bands: behind the data, in the color of the curve; the wider prediction band first
+  let bands = if band == none { () } else if type(band) == array { band } else { (band,) }
+  let bands = bands.map(b => {
+    let b = if type(b) == str { (kind: b) } else { b }
+    assert(
+      type(b) == dictionary and b.at("kind", default: none) in ("confidence", "prediction"),
+      message: "zero-fit: `band` takes \"confidence\", \"prediction\", a dictionary with `kind` and options, or an array of these, got "
+        + repr(b),
+    )
+    b
+  })
+  // with bands, the curve comes with its variances from the same plugin call
+  let propagated = if bands.len() > 0 { propagate(fit, xs, measurement: bands.any(b => b.kind == "prediction")) }
+  let (xs, ys) = if propagated == none { map(regression, x: xs, float: true) } else { (xs, propagated.y) }
+  let curve = if bands.len() > 0 { propagated.curve.map(v => if v == none { 0 } else { v }) }
+  for b in bands.sorted(key: b => if b.kind == "prediction" { 0 } else { 1 }) {
+    let options = b
+    let kind = options.remove("kind")
+    let factor = intervals.factor(options.remove("confidence", default: 95%), regression.dof)
+    let variance = if kind == "prediction" {
+      curve.zip(propagated.measurement).map(((a, b)) => a + b)
+    } else { curve }
+    let points = range(xs.len()).filter(i => utility.is-finite(ys.at(i)) and utility.is-finite(variance.at(i)))
+    let half = points.map(i => factor * calc.sqrt(variance.at(i)))
+    let transparency = if kind == "prediction" { 85% } else { 70% }
+    let base = (shared + line).at("color", default: auto)
+    let fill = if "fill" in options or type(base) != color { (:) } else { (fill: base.transparentize(transparency)) }
+    let area = lq.fill-between(
+      points.map(i => xs.at(i)),
+      points.zip(half).map(((i, h)) => ys.at(i) - h),
+      y2: points.zip(half).map(((i, h)) => ys.at(i) + h),
+      z-index: 1,
+      ..fill,
+      ..options,
+    )
+    if "fill" not in options and fill == (:) {
+      // the cycle color of the curve (see the excluded points), made transparent
+      let render = area.plot
+      area.plot = (plot, transform) => context {
+        set circle(fill: circle.fill.transparentize(transparency))
+        render(plot, transform)
+      }
+    }
+    area.ignores-cycle = true
+    plots.push(area)
+  }
+
+  plots.push(lq.plot(xs, ys, ..(mark: none, label: label) + shared + line))
   if info-table != none {
     assert(
       type(info-table) == dictionary and info-table.keys().all(k => k in ("position", "args")),
