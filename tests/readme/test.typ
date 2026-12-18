@@ -1,6 +1,6 @@
 // The examples of the README, one page each: README.md embeds ref/<page>.png
 // below the code of each page, so keep both in sync.
-#import "/src/lib/zero/src/zero.typ": num, zi
+#import "/src/lib/zero/src/zero.typ": num, set-unit, zi
 #import "/src/lib/zero-calc/src/zero-calc.typ" as zcalc
 #import "/src/zero-fit.typ" as zfit
 #import "@preview/lilaq:0.6.0" as lq
@@ -30,17 +30,21 @@
   bounds: (hill: (0, none)),
 )
 
-#zfit.display.table(constrained)
-
-#lq.diagram(
-  width: 10cm,
-  height: 6cm,
-  xscale: "log",
-  xlabel: [dose [µmol/L]],
-  ylabel: [response [%]],
-  legend: (position: top + left),
-  ..zfit.display.plot(free, label: [all parameters free]),
-  ..zfit.display.plot(constrained, label: [Bottom = 0, Top = 100], show-data: false),
+#grid(
+  columns: 2,
+  column-gutter: 1em,
+  align: center,
+  zfit.display.table(constrained),
+  lq.diagram(
+    width: 10cm,
+    height: 6cm,
+    xscale: "log",
+    xlabel: [dose [µmol/L]],
+    ylabel: [response [%]],
+    legend: (position: top + left),
+    ..zfit.display.plot(free, label: [all parameters free]),
+    ..zfit.display.plot(constrained, label: [Bottom = 0, Top = 100], show-data: false),
+  ),
 )
 
 #pagebreak()
@@ -76,16 +80,36 @@
 #let signal = (0.012, 0.135, 0.296, 0.418, 0.585, 0.701)
 #let cal = zfit.regression.linear(concentration, signal, x-unit: "mol L^-1")
 
-#zfit.display.table(cal, confidence: 95%)
+#grid(
+  columns: 2,
+  column-gutter: 1em,
+  zfit.display.table(
+    cal,
+    confidence: 95%,
+  ),
+  zfit.display.table(
+    cal,
+    confidence: (sigma: 3),
+  ),
+)
 
 #zfit.display.equation(cal, confidence: (k: 2))
 
 #lq.diagram(
-  width: 10cm,
-  height: 6cm,
+  width: 6cm,
+  height: 4cm,
+  legend: (position: top + left),
   xlabel: [$c$ [mol/L]],
   ylabel: [$A$],
-  ..zfit.display.plot(cal, band: ("confidence", "prediction")),
+  ..zfit.display.plot(cal, band: (kind: "confidence", confidence: 99%), label: [calibration]),
+)
+#lq.diagram(
+  width: 6cm,
+  height: 4cm,
+  legend: (position: top + left),
+  xlabel: [$c$ [mol/L]],
+  ylabel: [$A$],
+  ..zfit.display.plot(cal, band: "prediction", label: [calibration]),
 )
 
 #pagebreak()
@@ -98,7 +122,7 @@
   xlabel: [$t$ [s]],
   ylabel: [$A$],
   legend: (position: top + left),
-  ..zfit.display.plot(decay),
+  ..zfit.display.plot(decay, excluded: (color: red)),
 )
 
 #pagebreak()
@@ -119,12 +143,26 @@ $y(0.5)$ as a float: #calc.round(xs.first(), digits: 3)
 
 #pagebreak()
 // 10: derivatives
-#let mm = zfit.regression.michaelis-menten((0.5, 1, 2, 5, 10, 20), (0.82, 1.43, 2.25, 3.33, 3.97, 4.41))
-#let rate = zfit.derive(reg)
-#zfit.display.equation(rate, y: $A$) \
-#let (_, r) = zfit.map(rate, x: 25)
-$A'(25 "s") = #r.first()$ \
-#zfit.display.equation(zfit.derive(mm), y: $v$)
+#let parabola = zfit.regression.polynomial(
+  (0., 0.1, 0.2, 0.5, 1.0, 2.0),
+  (1.9, 3.4, 4.7, 7.7, 10.8, 10.3),
+  y-unit: "m",
+  x-unit: "s",
+  degree: 2,
+)
+#let linear = zfit.derive(parabola)
+#let constant = zfit.derive(parabola, order: 2)
+
+#lq.diagram(
+  width: 10cm,
+  xlim: (-0.1, 2.1),
+  height: 6cm,
+  xlabel: [$t$ [s]],
+  legend: (position: top + left),
+  ..zfit.display.plot(parabola, label: [Height], band: "confidence"),
+  ..zfit.display.plot(linear, label: [Velocity], band: "confidence"),
+  ..zfit.display.plot(constant, label: [Acceleration], band: "confidence"),
+)
 
 #pagebreak()
 // 11: summary
@@ -209,8 +247,6 @@ difference: #welch.estimate, significant: #welch.significant \
 #zfit.display.equation(other) \
 #let (c, _) = zfit.map(other, y: -0.1)
 $A = -0.1 => c = #c.first()$
-
-#lq.diagram(width: 10cm, height: 4cm, ..zfit.display.plot(other, label: none))
 
 #pagebreak()
 // 25: integrals

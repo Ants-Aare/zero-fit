@@ -1,6 +1,3 @@
-// zero-fit with `float: true` as the default: the same API, but regressions, `map` and the
-// statistics return plain floats. `#import "@preview/zero-fit:0.7.1": floats as zfit`.
-// `float: false` still gives zero-calc quantities.
 #import "floats/regression.typ"
 #import "floats/test.typ"
 #import "display.typ"

@@ -1,4 +1,3 @@
-// `zfit.test` with `float: true` as the default.
 #let t = {
   import "../tests.typ": t
   t.with(float: true)

@@ -1,4 +1,3 @@
-// `zfit.regression.known` with `float: true` as the default, see floats.typ.
 #let linear = {
   import "../known.typ": linear
   linear.with(float: true)
