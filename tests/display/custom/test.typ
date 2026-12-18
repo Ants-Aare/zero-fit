@@ -1,7 +1,7 @@
 // A custom model in a lab-journal setting: Michaelis–Menten with lilaq.
 #import "/src/zero-fit.typ": *
 #import "/tests/fixtures.typ"
-#import "@preview/zero:0.7.1": zi
+#import "/src/lib/zero/src/zero.typ": zi
 #import "@preview/lilaq:0.6.0" as lq
 #set page(width: auto, height: auto, margin: .5em)
 
@@ -21,7 +21,7 @@
   ylabel: [$v$ in #zi.declare("µmol min^-1")()],
   legend: (position: bottom + right),
   lq.plot(d.x, d.y, yerr: d.yerr, stroke: none, label: [measured]),
-  lq.plot(..map(mm, samples: 200), mark: none, label: [fit]),
+  lq.plot(..map(mm, samples: 200, float: true), mark: none, label: [fit]),
 )
 
 #display.equation(mm)

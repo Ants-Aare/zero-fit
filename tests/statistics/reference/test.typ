@@ -21,13 +21,15 @@
     // 0.25 and 25% are the same
     close(f(percentile(d.x, p / 100%)), expected, rtol: 1e-12, atol: 1e-12)
   }
-  assert.eq(impl.statistics.mode(d.x).map(f), r.mode)
+  let modes = impl.statistics.mode(d.x)
+  assert.eq(if modes != none { modes.map(f) }, r.mode)
 }
 
-// mode: the repeated value; without repeats every value
+// mode: the repeated values in the order they first appear; none without repeats
 #assert.eq(impl.statistics.mode((1, 2, 2, 3)).map(f), (2.0,))
-#assert.eq(impl.statistics.mode((1, 2, 2, 3, 3)).map(f), (2.0, 3.0))
-#assert.eq(impl.statistics.mode((3, 1, 2)).map(f), (3.0, 1.0, 2.0))
+#assert.eq(impl.statistics.mode((3, 3, 1, 2, 2)).map(f), (3.0, 2.0))
+#assert.eq(impl.statistics.mode((3, 1, 2)), none)
+#assert.eq(impl.statistics.mode((5,)), none)
 
 // a single value: mean without uncertainty
 #assert.eq(f(average((4.2,))), 4.2)
@@ -69,7 +71,7 @@
 #close(f(s.percentile-25), r.percentiles.p25, rtol: 1e-12)
 #close(f(s.percentile-75), r.percentiles.p75, rtol: 1e-12)
 #close(f(s.percentile-95), r.percentiles.p95, rtol: 1e-12)
-#assert.eq(s.mode.map(f), r.mode)
+#assert.eq(if s.mode != none { s.mode.map(f) }, r.mode)
 // a single value has no spread
 #let one = impl.statistics.summary((3,))
 #assert.eq(one.std, none)

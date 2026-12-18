@@ -1,7 +1,7 @@
 // Strings like "1.2+-0.1" and zero numbers (num) as input.
 #import "/src/zero-fit.typ": *
 #import "/tests/util.typ": *
-#import "@preview/zero:0.7.1": num
+#import "/src/lib/zero/src/zero.typ": num
 #set page(width: auto, height: auto, margin: 1pt)
 
 #let d = fixtures.linear

@@ -1,7 +1,7 @@
 // Statistics on zero quantities: units, conversion, inputs.
 #import "/src/zero-fit.typ": *
 #import "/tests/util.typ": *
-#import "@preview/zero:0.7.1": zi, num
+#import "/src/lib/zero/src/zero.typ": zi, num
 #import "/src/lib/zero-calc/src/zero-calc.typ" as zcalc
 #set page(width: auto, height: auto, margin: 1pt)
 

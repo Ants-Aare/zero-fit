@@ -1,6 +1,6 @@
 // display.table: options for the parameters (`values`) and for R² (`r-squared`).
 #import "/src/zero-fit.typ": *
-#import "@preview/zero:0.7.1": zi
+#import "/src/lib/zero/src/zero.typ": zi
 #set page(width: auto, height: auto, margin: .5em)
 
 #let reg = regression.linear((1, 2, 3, 4, 5).map(zi.s), (

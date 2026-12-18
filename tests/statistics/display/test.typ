@@ -1,7 +1,7 @@
 // How statistics look in a document.
 #import "/src/zero-fit.typ": *
 #import "/tests/fixtures.typ"
-#import "@preview/zero:0.7.1": zi
+#import "/src/lib/zero/src/zero.typ": zi
 #set page(width: auto, height: auto, margin: .5em)
 
 #let q = fixtures.stats_odd.x.map(zi.cm)

@@ -219,7 +219,7 @@ def describe(x):
         "mean": float(x.mean()),
         "standard-error": float(x.std(ddof=1) / np.sqrt(x.size)),
         "median": float(np.median(x)),
-        "mode": [float(v) for v in modes],
+        "mode": None if counts.max() == 1 else [float(v) for v in modes],  # none without repeats
         "variance": float(x.var(ddof=1)),
         "std": float(x.std(ddof=1)),
         "min": float(x.min()),

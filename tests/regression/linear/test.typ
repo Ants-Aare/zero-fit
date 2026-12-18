@@ -1,6 +1,6 @@
 // Linear regression with lilaq: ordinary, weighted and effective variance.
 #import "/src/zero-fit.typ": *
-#import "@preview/zero:0.7.1": *
+#import "/src/lib/zero/src/zero.typ": *
 #import "@preview/suiji:0.5.1"
 #import "@preview/lilaq:0.6.0" as lq
 #set page(width: auto, height: auto, margin: .5em)
@@ -20,9 +20,9 @@
   height: 8cm,
   legend: (position: top + left),
   lq.plot(x, y, yerr: yerr, xerr: xerr, stroke: none, mark-size: 2pt),
-  lq.plot(label: display.equation(reg), ..map(reg), mark: none),
-  lq.plot(label: [weighted], ..map(reg2), mark: none),
-  lq.plot(label: [effective variance], ..map(reg3), mark: none),
+  lq.plot(label: display.equation(reg), ..map(reg, float: true), mark: none),
+  lq.plot(label: [weighted], ..map(reg2, float: true), mark: none),
+  lq.plot(label: [effective variance], ..map(reg3, float: true), mark: none),
 )
 
 #grid(

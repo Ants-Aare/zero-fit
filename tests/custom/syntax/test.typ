@@ -17,7 +17,7 @@
   // the Typst evaluator (map, residuals) agrees with the fitted wasm model
   let scale = calc.max(..xs.map(f).map(calc.abs))
   for residual in r.fit.residuals { close(residual, 0, atol: 1e-9 * scale, what: repr(model) + " residual") }
-  let (_, ys) = map(r, x: xs)
+  let (_, ys) = map(r, x: xs, float: true)
   for (y, x) in ys.zip(xs) { close(y, f(x), rtol: 1e-8, atol: 1e-9, what: repr(model) + " map") }
 }
 

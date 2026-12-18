@@ -1,7 +1,7 @@
 // `guess` and `units` of custom models.
 #import "/src/zero-fit.typ": *
 #import "/tests/util.typ": *
-#import "@preview/zero:0.7.1": zi
+#import "/src/lib/zero/src/zero.typ": zi
 #set page(width: auto, height: auto, margin: 1pt)
 
 #let d = fixtures.michaelis_menten

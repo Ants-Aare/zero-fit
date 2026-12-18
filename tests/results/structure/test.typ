@@ -45,7 +45,7 @@
 #assert.eq(r.fit.covariance.at(0).at(1), r.fit.covariance.at(1).at(0))
 #assert(r.fit.covariance.at(0).at(1) < 0, message: "slope and intercept are anti-correlated for x > 0")
 #assert.eq(r.fit.x-range, (0.0, 11.0))
-#close(map(r, x: 2).at(1).first(), 2 * r.fit.values.a + r.fit.values.b)
+#close(map(r, x: 2, float: true).at(1).first(), 2 * r.fit.values.a + r.fit.values.b)
 
 // unweighted fits have no χ²
 #let o = regression.linear(d.x, d.y)

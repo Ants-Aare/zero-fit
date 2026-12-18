@@ -1,6 +1,6 @@
 // `exclude`: points left out of the fit give the same result as fitting without them.
 #import "/src/zero-fit.typ": *
-#import "@preview/zero:0.7.1": zi
+#import "/src/lib/zero/src/zero.typ": zi
 #set page(width: auto, height: auto, margin: 1pt)
 
 #let x = (0, 1, 2, 3, 4, 5, 6, 7)

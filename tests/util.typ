@@ -38,7 +38,7 @@
 /// Unit of a quantity (content) as zero's unit dictionary.
 #let unit-of(q) = {
   import "/src/lib/zero-calc/src/zero-calc.typ": impl
-  impl.utility.normalise-quantity(q).at("unit", default: none)
+  impl.units.unit-of(impl.utility.normalise-quantity(q))
 }
 
 #let same-unit(a, b) = {

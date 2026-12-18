@@ -61,9 +61,9 @@
 #close(exact.fit.values.b, 1.5, rtol: 1e-12)
 
 // map, display and units work the same with linearised results
-#let (_, ys) = map(linear, x: 2)
+#let (_, ys) = map(linear, x: 2, float: true)
 #close(ys.first(), linear.fit.values.a * calc.exp(2 * linear.fit.values.b), rtol: 1e-12)
 #assert.eq(type(display.equation(linear)), content)
-#import "@preview/zero:0.7.1": zi
+#import "/src/lib/zero/src/zero.typ": zi
 #let with-units = regression.exponential(e.x, e.y, x-unit: zi.s, y-unit: zi.m, method: "log-linear")
 #assert(same-unit(unit-of(with-units.b), unit-of(zi.declare("s^-1")())))

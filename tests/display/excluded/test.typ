@@ -13,3 +13,7 @@
 #lq.diagram(..small, ..display.plot(a, color: red), ..display.plot(b, color: blue, excluded: (mark: "x")))
 #lq.diagram(..small, ..display.plot(a, show-excluded: false), ..display.plot(b, show-data: false))
 #lq.diagram(..small, ..display.plot(a, excluded: (color: green)), ..display.plot(b, data: (color: purple)))
+
+// the line spans all points, the excluded ones too, plus 5% of that range on each side
+#let line-x = display.plot(a).last().x
+#assert(calc.abs(line-x.first() + 0.35) < 1e-9 and calc.abs(line-x.last() - 7.35) < 1e-9, message: repr((line-x.first(), line-x.last())))

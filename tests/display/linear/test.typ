@@ -1,6 +1,6 @@
 // display.equation for linear regressions: signs, units, uncertainties.
 #import "/src/zero-fit.typ": *
-#import "@preview/zero:0.7.1": zi
+#import "/src/lib/zero/src/zero.typ": zi
 #set page(width: auto, height: auto, margin: .5em)
 
 #let x = (1, 2, 3, 4, 5, 6)

@@ -1,7 +1,7 @@
 // `float: true`: plain floats instead of zero-calc quantities.
 #import "/src/zero-fit.typ": *
 #import "/tests/util.typ": *
-#import "@preview/zero:0.7.1": zi
+#import "/src/lib/zero/src/zero.typ": zi
 #import "/src/lib/zero-calc/src/zero-calc.typ" as zcalc
 #set page(width: auto, height: auto, margin: .5em)
 
@@ -46,7 +46,7 @@
 #assert.eq(type(regression.polynomial(fixtures.cubic.x, fixtures.cubic.y, degree: 3, float: true).d), float)
 
 // map and display work with float results
-#let (xs, ys) = map(r, x: (0, 1))
+#let (xs, ys) = map(r, x: (0, 1), float: true)
 #close(ys.at(1), r.a + r.b)
 #display.equation(r) \
 #display.table(o)
