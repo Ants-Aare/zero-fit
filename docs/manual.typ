@@ -29,7 +29,7 @@
 ```typ
 #import "/src/lib/zero/src/zero.typ": zi
 #import "@preview/zero-calc:0.7.1" as zcalc
-#import "@preview/zero-fit:0.7.1" as zfit
+#import "@preview/zero-fit:0.7.2" as zfit
 #import "@preview/lilaq:0.6.0" as lq
 
 #let reg = zfit.regression.linear(
@@ -51,10 +51,11 @@ Import zero-fit as `zfit`. The regressions are in
 `zfit.regression`.
 You can display your regressions using `zfit.display` and perform calculations and plotting using `zfit.map`.
 
-There are also many general purpose statistics methods such as `zfit.average`, `zfit.std`, etc.
+There are also many general purpose statistics methods such as `zfit.average`, `zfit.std`, etc., and
+statistical tests in `zfit.test`: t-tests, the F-test, a one-way ANOVA and the outlier tests of Grubbs and Dixon.
 
 Regressions, `zfit.map` and the statistics return zero-calc quantities, or plain floats with
-`float: true`. #raw("#import \"@preview/zero-fit:0.7.1\": floats as zfit", lang: "typ") gives the
+`float: true`. #raw("#import \"@preview/zero-fit:0.7.2\": floats as zfit", lang: "typ") gives the
 same API with `float: true` as the default.
 
 Everything in this manual can also be printed into your own document with
@@ -87,10 +88,17 @@ Everything in this manual can also be printed into your own document with
 }
 
 #section([Regressions: `zfit.regression`], "zfit.regression", ("regression.typ",), dictionary(zfit.regression).keys())
+#section(
+  [Known parameters: `zfit.regression.known`],
+  "zfit.regression.known",
+  ("known.typ",),
+  dictionary(zfit.regression.known).keys(),
+)
+#section([Statistical tests: `zfit.test`], "zfit.test", ("tests.typ",), dictionary(zfit.test).keys())
 #section([Display: `zfit.display`], "zfit.display", ("display.typ",), dictionary(zfit.display).keys())
 #section(
   [Evaluation, statistics and help: `zfit`],
   "zfit",
-  ("map.typ", "statistics.typ", "help.typ"),
+  ("map.typ", "derive.typ", "integrate.typ", "statistics.typ", "help.typ"),
   dictionary(zfit).keys(),
 )

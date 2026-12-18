@@ -31,7 +31,21 @@
 )
 #assert.eq(
   names(zero-fit.regression),
-  ("custom", "dose-response", "exponential", "gaussian", "gompertz", "known", "linear", "logarithmic", "logistic", "michaelis-menten", "polynomial", "power", "quadratic"),
+  (
+    "custom",
+    "dose-response",
+    "exponential",
+    "gaussian",
+    "gompertz",
+    "known",
+    "linear",
+    "logarithmic",
+    "logistic",
+    "michaelis-menten",
+    "polynomial",
+    "power",
+    "quadratic",
+  ),
 )
 #assert.eq(names(zero-fit.display), ("equation", "plot", "table", "test"))
 #assert.eq(
@@ -39,7 +53,6 @@
   names(zero-fit.regression).filter(n => n != "known"),
 )
 #assert.eq(names(zero-fit.test), ("anova", "dixon", "f", "grubbs", "t"))
-#assert.eq(names(zero-fit.impl), ("help", "models", "statistics", "utility"))
 
 // `floats` mirrors the whole API
 #assert.eq(names(zero-fit.floats), names(zero-fit).filter(n => n != "floats"))

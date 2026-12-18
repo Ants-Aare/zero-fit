@@ -1,4 +1,3 @@
-// The regressions of zero-fit with `float: true` as the default, see floats.typ.
 #import "known.typ"
 #let linear = {
   import "../regression.typ": linear
